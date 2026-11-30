@@ -918,8 +918,20 @@ function newImageKey(productId) {
 // 상단의 "가져올 브랜드" 토글은 없앴다. 부시로드 ZIP은 가져오기 함수가 브랜드를 직접
 // 정하고, 굿스마일 폴더 가져오기도 굿스마일 전용이라, 이 값이 실제로 정하던 건
 // "＋상품 추가로 만든 빈 상품의 브랜드" 하나뿐이었다 — 그건 상세에서 바꾸면 된다.
+/* 새로 만드는 상품은 "마지막으로 직접 고른 브랜드"로 시작한다.
+   예전엔 늘 굿스마일로 시작해서, 다른 브랜드로 작업하는 동안 상품을 만들 때마다
+   브랜드를 다시 골라야 했다(팀원 요청). 기억하는 건 사람이 상세 화면에서 손으로
+   고른 경우뿐이다 — 가져오기(굿스마일 폴더·부시로드 ZIP)는 그 출처가 브랜드를
+   확정해서 넣는 것이라, 그걸 기억해버리면 다음에 손으로 만드는 상품까지 끌려간다. */
+const LAST_BRAND_KEY = 'psf_last_brand_v1';
+function rememberBrand(brand) {
+  if (!FRAMES[brand] && brand !== 'megahouse') return;
+  try { localStorage.setItem(LAST_BRAND_KEY, brand); } catch { }
+}
 function getSelectedDayBrand() {
-  return DEFAULT_BRAND;
+  let saved = null;
+  try { saved = localStorage.getItem(LAST_BRAND_KEY); } catch { }
+  return ['goodsmile', 'megahouse', 'bushiroad'].includes(saved) ? saved : DEFAULT_BRAND;
 }
 /* ══════════════════ 작품명 정식표기 사전 ══════════════════
    작품의 한국 정식 제목은 번역으로 맞힐 수 있는 게 아니다 — 국내 판권사가 따로 정한
@@ -2885,6 +2897,7 @@ function renderDetail() {
       <div class="brand-toggle" id="prodBrandRadios">
         ${['goodsmile','megahouse','bushiroad'].map(b => `<label class="brand-opt sm"><input type="radio" name="prodBrand" value="${b}"${p.brand===b?' checked':''}>${BRAND_LABELS[b]}</label>`).join('')}
       </div>
+      <span class="brand-scope" id="brandScopeNote" style="font-weight:400;color:var(--ui-sub);">다음에 만드는 상품도 ${BRAND_LABELS[getSelectedDayBrand()]}로 시작해요</span>
     </div>
 
     <div class="stage">
@@ -2980,6 +2993,9 @@ function wireDetail(p) {
       document.querySelectorAll('#prodBrandRadios .brand-opt').forEach(o => o.classList.toggle('selected', o.querySelector('input').checked));
       if (!el.checked) return;
       p.brand = el.value;
+      rememberBrand(el.value);   // 다음에 만드는 상품도 이 브랜드로 시작한다
+      const scope = $('#brandScopeNote');
+      if (scope) scope.textContent = `다음에 만드는 상품도 ${BRAND_LABELS[el.value]}로 시작해요`;
       renderList(); saveProductsSoon();
       // 브랜드를 바꾸면 틀 그림과 투명 창 크기가 같이 바뀐다 — 새 틀을 받아온 뒤
       // 이동량(ox/oy)을 새 창 기준으로 다시 붙잡고 캐러셀을 다시 그려야, 바꾼 즉시
