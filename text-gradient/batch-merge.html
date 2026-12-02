@@ -100,6 +100,10 @@ button:disabled{opacity:.4;cursor:default;}
 /* 표지가 없는 폴더(전부 지운 경우 등)에서는 빈 자리와 칸막이가 어색하게 남지 않게 숨긴다 */
 .folderSection .mainSlot:empty{display:none;}
 .folderSection .mainSlot:empty + .mainDivider{display:none;}
+/* 사진을 끌어오는 동안에만 "여기 놓으면 들어간다"를 점선으로 알려준다 (색은 칠하지 않는다) */
+.folderSection.dropHot{outline:2px dashed #b4a88c;outline-offset:6px;border-radius:10px;}
+.folderSection .dropHint{display:none;width:100%;order:-1;font-size:13px;color:#8a7f6a;padding:2px 2px 0;}
+.folderSection.dropHot .dropHint{display:block;}
 /* 빈 곳에서 마우스를 끌어 여러 칸을 한꺼번에 고르는 사각형 */
 #marquee{position:absolute;z-index:60;display:none;border:1px solid #4a7cff;background:rgba(74,124,255,.18);pointer-events:none;border-radius:2px;}
 /* 칸 위 버튼의 크기·글자 크기 — 미리보기 칸 크기(THUMB_W)에 맞춰 JS가 다시 채운다 */
@@ -511,9 +515,10 @@ button:disabled{opacity:.4;cursor:default;}
     <div class="helpBody">
       <div><b>투명 배정</b> — 폴더 머리의 드롭다운은 그 폴더 전체에, 칸에 마우스를 올리면 나오는 드롭다운은 그 칸 하나만 배정 (빨간 글씨 = 아직 배정 안 됨)</div>
       <div><b>사진 끌기</b> — 사진 비율과 상관없이 언제나 위치가 조정됨. 좌우·위는 잠겨서 여백이 안 생기고, 제목 글자가 가려주는 아래쪽으로만 사진을 올릴 수 있음(아래 여백 최대 30%)</div>
-      <div><b>확대/축소</b> — 위 체크박스를 켜면 휠 한 칸에 7%, <b>Shift+휠</b>이면 사진 전체가 보이는 크기까지 축소됨</div>
+      <div><b>고르기 / 크게보기</b> — 칸을 <b>한 번</b> 누르면 고르기(다시 누르면 해제), <b>두 번</b> 누르면 크게보기. <b>Shift+클릭</b>이면 사이 전부</div>
+      <div><b>확대/축소</b> — <b>고른 칸 위에서</b> 휠을 굴리면 한 칸에 7%. 고른 게 여러 장이면 전부 같이 조정됨. <b>Shift+휠</b>이면 사진 전체가 보이는 크기까지 축소. 아무것도 안 고른 상태에서는 휠이 평소대로 목록 스크롤</div>
       <div><b>여러 장 한꺼번에</b> — 선택하면 위쪽 파란 바에 확대/축소 슬라이더가 떠서 전부 같이 조정됨(선택한 칸에서 휠·드래그해도 같이 조정). 20%까지 줄이면 사방에 여백이 생기고 그 상태에서도 위치를 맞출 수 있음</div>
-      <div><b>고르는 방법</b> — ① 빈 곳에서 마우스로 드래그해 사각형으로 쓸어 담기(Ctrl 누른 채면 기존 선택에 더하기) ② 칸 파일명 왼쪽 체크박스, <b>Shift+클릭</b>이면 사이 전부 ③ 폴더 머리의 "폴더 전체 선택"</div>
+      <div><b>고르는 방법</b> — ① 칸을 그냥 클릭 ② 빈 곳에서 마우스로 드래그해 사각형으로 쓸어 담기(Ctrl 누른 채면 기존 선택에 더하기) ③ 칸 파일명 왼쪽 체크박스, <b>Shift+클릭</b>이면 사이 전부 ④ 폴더 머리의 "폴더 전체 선택"</div>
       <div><b>순서 바꾸기</b> — 칸에 마우스를 올리면 나오는 ≡ 를 끌기 (여러 장 선택 중이면 전부 같이 이동)</div>
       <div><b>흰 배경 지우기</b> — 상품 사진 자체에 흰 배경이 있어 배경색과 안 맞을 때 씁니다. 사진 바깥쪽과 이어진 흰 부분만 지우므로 상품 안의 흰색(포장·라벨)은 남습니다. 한 번 더 누르면 원래대로</div>
       <div><b>여백 자르기</b> — 사진 위아래·양옆에 띠처럼 붙은 흰색·검은색 여백을 찾아 잘라냅니다. 띠를 못 찾았거나 더 다듬고 싶으면 칸을 눌러 크게보기에서 <b>네 변의 파란 선을 끌어</b> 직접 자르면 됩니다</div>
@@ -544,7 +549,7 @@ button:disabled{opacity:.4;cursor:default;}
   <div class="previewToolbar">
     <span class="tbGroup">
       <label class="tbSize">미리보기 크기<input type="range" id="thumbSizeSlider" min="70" max="240" value="120"/></label>
-      <label class="tbChk"><input type="checkbox" id="thumbZoomToggle" checked/> 미리보기에서 마우스 휠로 개별 확대/축소</label>
+      <span class="tbChk">칸을 눌러 고르고 · 두 번 누르면 크게보기 · 고른 칸 위에서 휠로 확대/축소</span>
     </span>
     <span class="tbSep"></span>
     <span class="tbGroup">
@@ -660,8 +665,6 @@ const DEFAULT_STORE_NAME = '메가하우스 공식 스토어';
 // 기본값이 생기기 전에 저장해둔 작업물은 스토어명이 비어 있다. 그런 칸을 딱 한 번만 채워준다.
 // (한 번 채운 뒤에는 사용자가 일부러 비운 칸을 다시 채우지 않는다 — 비운 건 비운 대로 저장됨)
 const STORE_DEFAULT_KEY = 'batch_merge_store_default_filled_v1';
-// 휠 확대/축소 기본값을 켜짐으로 바꾼 뒤, 예전 설정이 저장된 사람에게도 한 번만 켜 주기 위한 표시
-const WHEEL_DEFAULT_KEY = 'batch_merge_wheel_default_on_v1';
 function fillStoreDefaultOnce(){
   if (localStorage.getItem(STORE_DEFAULT_KEY)) return 0;
   localStorage.setItem(STORE_DEFAULT_KEY, '1');
@@ -1858,10 +1861,45 @@ function openAddToFolderPicker(folder){
   inp.value = '';        // 같은 파일을 연달아 골라도 change가 다시 뜨게
   inp.click();
 }
-$('#inAddToFolder').addEventListener('change', async (e) => {
-  const files = Array.from(e.target.files).filter(looksLikeImageFile);
+$('#inAddToFolder').addEventListener('change', (e) => {
+  addPhotosToFolder(Array.from(e.target.files), _addTargetFolder || '');
+});
+// 파일 선택창으로 고르든, 폴더 빈자리에 끌어다 놓든 똑같이 이 길을 지난다
+// 폴더 구역의 빈자리에 사진을 끌어다 놓으면 그 폴더에 끼워 넣는다.
+// 끌고 오는 동안에만 점선과 안내 글자를 띄운다 — 표시가 없으면 받아주는 자리인지 알 수 없다
+function setupFolderDrop(section, folder){
+  const hint = document.createElement('div');
+  hint.className = 'dropHint';
+  hint.textContent = `여기에 놓으면 "${folder || '(폴더 없음)'}" 폴더에 추가`;
+  section.appendChild(hint);
+  let depth = 0;   // 안쪽 칸을 지날 때마다 leave가 와서, 세어 두지 않으면 표시가 깜빡인다
+  const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+  section.addEventListener('dragenter', (e) => {
+    if (!hasFiles(e)) return;
+    depth++; section.classList.add('dropHot');
+  });
+  section.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  section.addEventListener('dragleave', (e) => {
+    if (!hasFiles(e)) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth) section.classList.remove('dropHot');
+  });
+  section.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    depth = 0; section.classList.remove('dropHot');
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length) addPhotosToFolder(files, folder);
+  });
+}
+
+async function addPhotosToFolder(rawFiles, folder){
+  const files = Array.from(rawFiles).filter(looksLikeImageFile);
   if (!files.length) { log('고른 파일 중에 이미지가 없습니다.'); return; }
-  const folder = _addTargetFolder || '';
   files.sort((a, b) => naturalCompare(a.name, b.name));
   const group = items.filter(x => (x.folder || '') === folder);
   // 그 폴더가 이미 "대표만 제목" 상태면 새로 넣는 장도 제목을 빼고,
@@ -1912,7 +1950,7 @@ $('#inAddToFolder').addEventListener('change', async (e) => {
     + (donor ? ` 제목은 폴더에 배정된 "${donor.overlayName}"을 물려받았습니다.` : '')
     + (failed.length ? ` (못 읽어서 건너뜀 ${failed.length}장)` : '')
     + ' Ctrl+Z로 되돌릴 수 있습니다.');
-});
+}
 
 function overlayCandidateNames(){
   return overlayFiles.map(f => f.name); // 불러온(업로드한) 순서 그대로
@@ -2295,6 +2333,17 @@ function syncSelZoomUi(){
   sl.value = String(Math.max(20, Math.min(400, pct)));
   $('#selZoomVal').textContent = pct + '%';
 }
+// 칸을 눌러 고르기 — 칸 왼쪽 체크박스와 같은 규칙을 쓴다 (Shift+클릭이면 사이 전부)
+function pickThumbByClick(idx, e){
+  if (e.shiftKey && _lastSelIdx !== null) {
+    const a = Math.min(_lastSelIdx, idx), b = Math.max(_lastSelIdx, idx);
+    for (let i = a; i <= b; i++) selectedIdx.add(i);
+  } else {
+    if (selectedIdx.has(idx)) selectedIdx.delete(idx); else selectedIdx.add(idx);
+    _lastSelIdx = idx;
+  }
+  updateSelUi();
+}
 function clearSelection(){
   selectedIdx.clear();
   _lastSelIdx = null;
@@ -2534,22 +2583,7 @@ function loadBadgeSettings(){
   $('#badgeColorHex').value = badgeColor;
   $('#badgeMonthSize').value = String(badgeMonthSize); $('#badgeMonthSizeVal').textContent = badgeMonthSize;
   $('#badgeTracking').value = String(badgeTracking); $('#badgeTrackingVal').textContent = badgeTracking;
-  // 휠 확대/축소 켜둔 상태도 기억한다 — 새로고침마다 꺼져서 "갑자기 휠이 안 먹는다"로 보였음
-  // 휠 확대/축소는 처음 들어와도 켜져 있게 한다. 꺼져 있으면 휠을 굴려도 아무 일이 없어서
-  // "내 마우스만 안 된다"고 오해하게 된다(실제로 팀원 사이에 그런 일이 있었음).
-  // 직접 끈 사람의 선택은 그대로 지킨다
-  try {
-    const s2 = JSON.parse(localStorage.getItem('batch_merge_badge_settings') || 'null');
-    let wheelOn = true;
-    if (s2 && 'wheelZoom' in s2) wheelOn = !!s2.wheelZoom;
-    // 기본값이 "꺼짐"이던 때 저장된 설정에는 꺼짐이 들어 있다. 그건 일부러 끈 게 아니라 예전
-    // 기본값일 뿐이므로 딱 한 번만 켜 준다 (그 뒤로는 사용자가 끄면 꺼진 채로 남는다)
-    if (!localStorage.getItem(WHEEL_DEFAULT_KEY)) {
-      localStorage.setItem(WHEEL_DEFAULT_KEY, '1');
-      wheelOn = true;
-    }
-    $('#thumbZoomToggle').checked = wheelOn;
-  } catch (e) {}
+  // 휠 확대/축소를 켜고 끄던 설정은 없앴다 — 이제 "고른 칸 위에서만" 동작하므로 켤 일이 없다
   updateStoreColorButtons();
 }
 function updateStoreColorButtons(){
@@ -2558,8 +2592,7 @@ function updateStoreColorButtons(){
 }
 function saveBadgeSettings(){
   localStorage.setItem('batch_merge_badge_settings', JSON.stringify({ month: badgeMonth, weight: badgeWeight, color: badgeColor, storeTextColor,
-    monthSize: badgeMonthSize, tracking: badgeTracking,
-    wheelZoom: $('#thumbZoomToggle').checked }));
+    monthSize: badgeMonthSize, tracking: badgeTracking }));
 }
 
 // 스토어명 옆(좌측)에 붙는 로고 — 페이지 로딩 시 1번만 불러와서 재사용
@@ -3647,6 +3680,7 @@ function renderGrid(){
       section.appendChild(section._mainSlot);
       section.appendChild(section._div);
       section.appendChild(section._rest);
+      setupFolderDrop(section, lastFolder);
     }
     const wrap = document.createElement('div');
     // 폴더 안에서 몇 번째 장인지에 따라 배경을 다르게 — 10장까지가 인스타 권장 분량
@@ -3796,7 +3830,16 @@ function renderGrid(){
     nameRow.appendChild(selChk);
     nameRow.appendChild(name);
     wrap.appendChild(nameRow);
-    wrap.addEventListener('click', () => { if (_suppressThumbClick) return; openEditor(idx); });
+    // 칸을 누르면 "고르기", 두 번 누르면 "크게보기".
+    // 예전에는 한 번 누르면 바로 크게보기라, 고르려고 사진을 누를 때마다 큰 창이 떠서 닫아야 했다.
+    // 고르는 길이 체크박스·마퀴·폴더 전체선택뿐이라 정작 사진 자체는 고를 수가 없었다.
+    // 두 번 누르면 click이 두 번 나면서 켰다 껐다가 되어 고른 상태는 원래대로 돌아온다
+    wrap.addEventListener('click', (e) => { if (_suppressThumbClick) return; pickThumbByClick(idx, e); });
+    wrap.addEventListener('dblclick', (e) => {
+      if (_suppressThumbClick) return;
+      e.preventDefault();
+      openEditor(idx);
+    });
     // 표지는 왼쪽 자리에, 나머지는 칸막이 오른쪽 묶음에 넣는다
     if (section) (it.isMain ? section._mainSlot : section._rest).appendChild(wrap);
     else grid.appendChild(wrap);
@@ -4024,7 +4067,6 @@ function setStoreTextColor(c){
   saveBadgeSettings();
   renderGrid();
 }
-$('#thumbZoomToggle').addEventListener('change', saveBadgeSettings);
 // ---------- 배치 변경 안내 ----------
 // 저장하는 값은 "봤음"이 아니라 숨김 만료 시각이라, 3일 그만보기 / 계속 숨기기를 값 하나로 처리한다.
 // 닫기 버튼을 눌러야만 저장되므로 그냥 새로고침하면 다시 보인다.
@@ -4106,19 +4148,21 @@ function reportAction(text){
 // 선택된 칸 위에서 굴리면 선택한 전부가 같이 확대/축소된다 (폴더 클릭 → 폴더 전체 일괄 조정)
 let _wheelHintT = 0;
 $('#grid').addEventListener('wheel', e => {
-  if (!$('#thumbZoomToggle').checked) {
-    // 켜야 동작한다는 걸 모르고 계속 굴리는 상황을 막는다 (스크롤은 그대로 두고 안내만)
-    if (e.target.closest('.thumb') && Date.now() - _wheelHintT > 2000) {
+  const wrap = e.target.closest('.thumb');
+  if (!wrap) return;
+  const idx = Number(wrap.dataset.idx);
+  // 고른 칸 위에서만 확대/축소하고, 그 밖에는 손대지 않아 평소대로 스크롤된다.
+  // 예전에는 체크박스 하나로 켜고 껐는데, 켜 두면 칸 위에서 휠이 전부 확대로 먹혀 목록을
+  // 위아래로 볼 수가 없었고, 꺼 두면 "내 마우스만 확대가 안 된다"는 오해가 생겼다.
+  // "고른 다음 조정한다"는 흐름과도 맞아서 켜고 끄는 설정 자체가 필요 없어졌다
+  if (!selectedIdx.has(idx)) {
+    if (Date.now() - _wheelHintT > 2500) {
       _wheelHintT = Date.now();
-      reportAction('휠 확대/축소는 위 "미리보기에서 마우스 휠로 개별 확대/축소" 체크박스를 켜야 동작해요');
-      log('휠 확대/축소는 위 "미리보기에서 마우스 휠로 개별 확대/축소" 체크박스를 켜야 동작해요');
+      reportAction('확대/축소는 칸을 먼저 골라야 돼요 (고른 칸 위에서 휠)');
     }
     return;
   }
-  const wrap = e.target.closest('.thumb');
-  if (!wrap) return;
   e.preventDefault();
-  const idx = Number(wrap.dataset.idx);
   const it = items[idx];
   if (!it || !it.photoImg) return;
   const targets = targetsForBulk(it, idx);
