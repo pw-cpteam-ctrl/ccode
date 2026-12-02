@@ -210,7 +210,7 @@ button{padding:10px;border-radius:7px;font-size:14px;font-weight:700;cursor:poin
     <div class="field"><label>불릿 자간</label><input type="range" id="allBulletsTracking" min="-100" max="100" value="-71"/></div>
   </div>
 
-  <div class="sec">그라데이션</div>
+  <div class="sec">그라데이션 <span style="font-size:11px;font-weight:400;color:var(--ui-sub);">— 모든 슬롯에 한번에 반영</span></div>
   <div class="row2">
     <div class="field"><label>시작점 %</label><input type="range" id="gradStart" min="0" max="90" value="68"/></div>
     <div class="field"><label>퍼짐 %</label><input type="range" id="gradWidth" min="5" max="200" value="32"/></div>
@@ -581,7 +581,7 @@ $('#inBulletsColDivider').addEventListener('mousedown', e => {
   document.addEventListener('mousemove', onMove);
   document.addEventListener('mouseup', onUp);
 });
-['inBadge','inTitleL','inTitleR','inSubtitle','inBullets','inBulletsR','inBulletsColRatio','gradStart','gradWidth','gradOpacity','gradCompress',
+['inBadge','inTitleL','inTitleR','inSubtitle','inBullets','inBulletsR','inBulletsColRatio',
  'bottomAnchorY','badgeY','badgeSize','titleY','titleSize','subtitleY','subtitleSize','bulletsY','bulletsSize','titleTracking','subtitleTracking','bulletsTracking'].forEach(id => {
   $('#'+id).addEventListener('input', () => {
     syncInputsToState();   // ① 값 변경을 상태에 반영
@@ -590,6 +590,19 @@ $('#inBulletsColDivider').addEventListener('mousedown', e => {
   });
 });
 $('#inBulletsColRatio').addEventListener('input', () => applyBulletsColRatioLayout(+$('#inBulletsColRatio').value));
+
+/* 그라데이션은 모든 슬롯에 한번에 반영한다.
+   "전체 적용" 구역 바로 아래에 있어 일괄로 보이는데, 실제로는 지금 보고 있는 슬롯 하나에만
+   걸려 있었다. 그래서 슬라이더를 맞춰 놔도 다른 아트보드는 그대로라 전부 다시 손봐야 했다.
+   배경 그라데이션은 한 세트가 캐러셀 전체에 똑같이 깔려야 하는 값이라 일괄이 맞다 */
+['gradStart','gradWidth','gradOpacity','gradCompress'].forEach(id => {
+  $('#'+id).addEventListener('input', () => {
+    const val = +$('#'+id).value;
+    slots.forEach(s => { s[id] = val; });
+    renderAllSlots();
+    persistState();
+  });
+});
 /* 2열 입력칸·비율 슬라이더를 한꺼번에 보이거나 숨긴다 (슬롯을 열 때와 체크를 바꿀 때 같은 동작) */
 function setTwoColFieldsVisible(on) {
   $('#inBulletsRField').style.display = on ? '' : 'none';
