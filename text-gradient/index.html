@@ -21,16 +21,27 @@ body{background:var(--ui-bg);color:var(--ui-text);font-family:-apple-system,'Mal
 .field input,.field textarea{width:100%;background:var(--ui-card);border:1px solid var(--ui-border);border-radius:6px;padding:7px 10px;font-size:14.5px;font-family:inherit;color:var(--ui-text);}
 /* 도구 내 모든 range 슬라이더를 진행률(progress bar) 모양으로 통일 —
    채워지는 부분은 JS가 값 바뀔 때마다 인라인으로 계산해서 넣고(updateRangeUI),
-   현재값 숫자는 막대 위에 겹쳐서 중앙에 표시한다(.range-badge). 네온/글로우 없이 평범한 색상만 사용 */
-.range-wrap{position:relative;margin:8px 0;}
+   막대 오른쪽에 직접 칠 수 있는 숫자 칸을 둔다(.range-num) — 막대로 끌어도, 숫자를 쳐도 된다.
+   예전에는 숫자가 막대 위에 겹쳐 있어 보이기만 하고 누를 수가 없었다. 네온/글로우 없이 평범한 색상만 사용 */
+/* 3열로 늘어선 좁은 칸에서는 막대와 숫자가 한 줄에 다 안 들어간다. 그럴 때는 숫자가 아랫줄로
+   내려가게 두고, 막대는 최소 폭을 지켜 끌 수 있는 상태로 남긴다 */
+.range-wrap{position:relative;margin:8px 0;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
 .range-wrap input[type=range]{
-  -webkit-appearance:none;appearance:none;width:100%;height:22px;border-radius:11px;
+  -webkit-appearance:none;appearance:none;flex:1 1 92px;min-width:92px;width:auto;height:22px;border-radius:11px;
   background:var(--ui-border);border:1px solid var(--ui-border);outline:none;cursor:pointer;margin:0;
 }
 .range-wrap input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:4px;height:16px;border-radius:2px;background:#fff;cursor:pointer;border:1px solid var(--ui-border);}
 .range-wrap input[type=range]::-moz-range-track{height:22px;background:transparent;border:none;}
 .range-wrap input[type=range]::-moz-range-thumb{width:4px;height:16px;border-radius:2px;background:#fff;border:1px solid var(--ui-border);cursor:pointer;}
-.range-badge{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-weight:700;font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,.5);pointer-events:none;}
+/* .field input 쪽에 width:100%가 걸려 있어, 선택자를 더 구체적으로 써야 숫자 칸이 막대를
+   밀어내지 않는다 (처음에 이걸 놓쳐 막대가 22px까지 쭈그러들었다) */
+.range-wrap input.range-num{flex:none;width:56px;padding:3px 5px;font-family:inherit;font-size:12px;
+  font-weight:700;text-align:center;color:var(--ui-text);background:var(--ui-card);
+  border:1px solid var(--ui-border);border-radius:6px;-moz-appearance:textfield;}
+.range-wrap input.range-num:focus{outline:none;border-color:var(--ui-accent);}
+/* 위아래 화살표는 폭만 먹고 잘 안 쓰므로 숨긴다 (키보드 화살표로는 그대로 조절됨) */
+.range-wrap input.range-num::-webkit-outer-spin-button,
+.range-wrap input.range-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 /* 타이틀 입력칸 — 여러 줄을 넣을 수 있지만 보통은 한 줄이라, 내용만큼만 세로로 늘어나게 둔다 */
 .field textarea.titleBox{resize:vertical;min-height:34px;line-height:1.35;overflow:hidden;}
 .field textarea#inBulkMd{font-family:'SFMono-Regular',Consolas,monospace;font-size:13px;white-space:pre;}
@@ -84,7 +95,13 @@ button{padding:10px;border-radius:7px;font-size:14px;font-weight:700;cursor:poin
 .slot-wrap{display:flex;flex-direction:column;gap:6px;flex-shrink:0;cursor:pointer;}
 .slot-wrap.cur .canvas-clip{outline:3px solid var(--ui-accent);outline-offset:2px;}
 .slot-num-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-.slot-num{font-size:12px;font-weight:700;color:var(--ui-sub);}
+.slot-num{font-size:12px;font-weight:700;color:var(--ui-sub);display:flex;align-items:center;gap:5px;}
+.slot-pick{width:14px;height:14px;margin:0;cursor:pointer;accent-color:var(--ui-accent);flex:none;}
+.slot-wrap.picked{outline:2px solid var(--ui-accent);outline-offset:2px;border-radius:6px;}
+.miniBtn{padding:3px 9px;font-size:11px;font-weight:700;border-radius:5px;background:var(--ui-card);
+  color:var(--ui-accent);border:1px solid var(--ui-border);cursor:pointer;flex:none;}
+.miniBtn:hover{background:var(--ui-accent);color:#fff;}
+.subsec-hint{font-size:11px;color:var(--ui-sub);margin:0 0 8px;line-height:1.5;}
 .slot-dl-btn{padding:3px 8px;font-size:11px;font-weight:700;border-radius:5px;background:var(--ui-card);color:var(--ui-accent);border:1px solid var(--ui-border);cursor:pointer;}
 .slot-dl-btn:hover{background:var(--ui-accent);color:#fff;}
 .canvas-clip{
@@ -150,7 +167,13 @@ button{padding:10px;border-radius:7px;font-size:14px;font-weight:700;cursor:poin
   <div class="field" id="inBulletsColRatioField"><label>2열 폭 비율 (좌:우) — 위 입력창 사이 손잡이를 드래그해도 조절됨</label><input type="range" id="inBulletsColRatio" min="20" max="80" value="50"/></div>
 
   <div class="sec">배치 · 크기</div>
-  <div class="subsec">개별 조정 — 지금 보고 있는 슬롯에만 적용</div>
+  <div class="subsec" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span>개별 조정 — <b id="slotPickInfo">지금 보고 있는 슬롯에만 적용</b></span>
+    <span style="flex:1;"></span>
+    <button id="btnClearSlotPick" class="miniBtn" style="display:none;">선택 해제</button>
+    <button id="btnResetLayout" class="miniBtn" title="아래 배치·크기·자간 값을 처음 기본값으로 되돌립니다 (Ctrl+Z로 되돌리기 가능)">기본값으로</button>
+  </div>
+  <div class="subsec-hint">미리보기 슬롯 왼쪽 위 네모를 켜면, 고른 슬롯들에 한꺼번에 반영됩니다.</div>
   <div class="field"><label>하단 기준선(Y) — 텍스트 블록 전체가 이 지점에 하단 정렬되고, 내용이 길수록 위로 늘어난다</label><input type="range" id="bottomAnchorY" min="200" max="1350" value="1350"/></div>
   <div class="row3">
     <div class="field-col">
@@ -291,21 +314,39 @@ const $ = s => document.querySelector(s);
    개별 슬라이더마다 표시 로직을 따로 안 짜고, 페이지에 있는 input[type=range] 전부에
    한 번에 적용한다. .value를 코드로 바꿔서 넣는 곳(슬롯 전환 등)에서는 input 이벤트가
    저절로 발생하지 않으므로 그런 지점 뒤에서 refreshAllRangeUI()를 한 번 더 불러준다. */
+// 막대 옆의 숫자는 보기만 하는 글자가 아니라 직접 칠 수 있는 칸이다.
+// 끌어서만 맞출 수 있으면 "73" 같은 정확한 값을 넣기 어려워서, 숫자를 치면 막대가 따라오고
+// 막대를 끌면 숫자가 따라오게 한 곳에서 같이 갱신한다
 function ensureRangeWrapped(inp) {
-  if (inp.parentElement.classList.contains('range-wrap')) return inp.parentElement.querySelector('.range-badge');
+  if (inp.parentElement.classList.contains('range-wrap')) return inp.parentElement.querySelector('.range-num');
   const wrap = document.createElement('div'); wrap.className = 'range-wrap';
   inp.parentElement.insertBefore(wrap, inp);
   wrap.appendChild(inp);
-  const badge = document.createElement('span'); badge.className = 'range-badge';
-  wrap.appendChild(badge);
-  return badge;
+  const num = document.createElement('input');
+  num.type = 'number'; num.className = 'range-num';
+  num.min = inp.min; num.max = inp.max; num.step = inp.step || 1;
+  num.title = `${inp.min} ~ ${inp.max} 사이로 직접 칠 수 있습니다`;
+  wrap.appendChild(num);
+  // 다 치기 전의 중간 상태("-"만 친 상태 등)에는 막대를 건드리지 않는다
+  num.addEventListener('input', () => {
+    const v = Number(num.value);
+    if (num.value.trim() === '' || !isFinite(v)) return;
+    const min = +inp.min, max = +inp.max;
+    inp.value = String(Math.max(min, Math.min(max, v)));
+    inp.dispatchEvent(new Event('input', { bubbles: true }));   // 막대를 끈 것과 똑같이 처리
+  });
+  // 칸을 벗어날 때 범위 밖 숫자는 실제로 반영된 값으로 되돌려 보여 준다
+  num.addEventListener('blur', () => { num.value = inp.value; });
+  num.addEventListener('keydown', e => { if (e.key === 'Enter') num.blur(); });
+  return num;
 }
 function updateRangeUI(inp) {
-  const badge = ensureRangeWrapped(inp);
+  const num = ensureRangeWrapped(inp);
   const min = +inp.min || 0, max = +inp.max || 100, val = +inp.value;
   const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
   inp.style.background = `linear-gradient(to right, var(--ui-accent) ${pct}%, var(--ui-border) ${pct}%)`;
-  badge.textContent = val;
+  // 숫자를 치는 중에는 덮어쓰지 않는다 (치자마자 되돌아가면 입력이 끊긴다)
+  if (document.activeElement !== num) num.value = val;
 }
 function refreshAllRangeUI() { document.querySelectorAll('input[type=range]').forEach(updateRangeUI); }
 document.addEventListener('input', e => { if (e.target.matches('input[type=range]')) updateRangeUI(e.target); });
@@ -581,8 +622,7 @@ $('#inBulletsColDivider').addEventListener('mousedown', e => {
   document.addEventListener('mousemove', onMove);
   document.addEventListener('mouseup', onUp);
 });
-['inBadge','inTitleL','inTitleR','inSubtitle','inBullets','inBulletsR','inBulletsColRatio',
- 'bottomAnchorY','badgeY','badgeSize','titleY','titleSize','subtitleY','subtitleSize','bulletsY','bulletsSize','titleTracking','subtitleTracking','bulletsTracking'].forEach(id => {
+['inBadge','inTitleL','inTitleR','inSubtitle','inBullets','inBulletsR','inBulletsColRatio'].forEach(id => {
   $('#'+id).addEventListener('input', () => {
     syncInputsToState();   // ① 값 변경을 상태에 반영
     renderCurSlotDom();    // ② 화면 반영
@@ -729,20 +769,58 @@ function syncInputsToState() {
   s.bullets = $('#inBullets').value; s.bulletsR = $('#inBulletsR').value;
   s.bulletsTwoCol = $('#inBulletsTwoCol').checked;
   s.bulletsColRatio = +$('#inBulletsColRatio').value;
-  s.gradStart = +$('#gradStart').value; s.gradWidth = +$('#gradWidth').value; s.gradOpacity = +$('#gradOpacity').value;
-  s.gradCompress = +$('#gradCompress').value;
-  s.bottomAnchorY = +$('#bottomAnchorY').value;
-  s.badgeYOffset = +$('#badgeY').value; s.badgeSize = +$('#badgeSize').value;
-  s.titleYOffset = +$('#titleY').value; s.titleSize = +$('#titleSize').value;
-  s.subtitleYOffset = +$('#subtitleY').value; s.subtitleSize = +$('#subtitleSize').value;
-  s.bulletsYOffset = +$('#bulletsY').value; s.bulletsSize = +$('#bulletsSize').value;
-  s.titleTracking = +$('#titleTracking').value; s.subtitleTracking = +$('#subtitleTracking').value; s.bulletsTracking = +$('#bulletsTracking').value;
+  // 배치·크기·그라데이션 값은 여기서 쓰지 않는다. 슬롯을 여러 개 골라 조정할 수 있게 되면서
+  // "슬라이더가 보여주는 값"과 "지금 보고 있는 슬롯의 값"이 다를 수 있는데, 여기서 같이 써 버리면
+  // 고르지도 않은 슬롯에 그 값이 묻는다. 그 값들은 슬라이더 손잡이 쪽에서만 쓴다
 }
 /* "전체 적용" 슬라이더: 개별 슬롯 상태(badgeYOffset 등)는 그대로 두고 모든 슬롯에 같은 값을 일괄 반영 */
 function individualIdFor(allId) { // 'allBadgeY' → 'badgeY' (state 필드명과 DOM id가 항상 같지는 않아서 id 자체에서 유도)
   const rest = allId.slice(3);
   return rest.charAt(0).toLowerCase() + rest.slice(1);
 }
+/* ── 슬롯 골라서 조정 ──
+   예전에는 "지금 보고 있는 슬롯 하나" 아니면 "모든 슬롯" 둘뿐이라, 몇 장만 같은 값으로 맞추려면
+   한 장씩 들어가 같은 조작을 반복해야 했다. 슬롯 카드의 네모를 켜 두면 개별 조정 슬라이더가
+   그 슬롯들에 한꺼번에 반영된다. 하나도 안 골랐으면 지금 보고 있는 슬롯에만 적용된다 */
+const selectedSlots = new Set();   // 슬롯 번호(1부터)
+function targetSlotNos(){
+  const picked = [...selectedSlots].filter(n => n >= 1 && n <= slots.length);
+  return picked.length ? picked.sort((a, b) => a - b) : [curSlot];
+}
+function updateSlotPickUi(){
+  const n = [...selectedSlots].filter(x => x >= 1 && x <= slots.length).length;
+  const el = $('#slotPickInfo');
+  if (el) el.textContent = n ? `고른 슬롯 ${n}개에 적용` : '지금 보고 있는 슬롯에만 적용';
+  const btn = $('#btnClearSlotPick');
+  if (btn) btn.style.display = n ? '' : 'none';
+  document.querySelectorAll('.slot-pick').forEach(cb => {
+    cb.checked = selectedSlots.has(+cb.dataset.pg);
+    cb.closest('.slot-wrap').classList.toggle('picked', cb.checked);
+  });
+}
+$('#btnClearSlotPick').addEventListener('click', () => { selectedSlots.clear(); updateSlotPickUi(); });
+// 배치·크기·자간을 처음 기본값으로 되돌린다. 값을 하나씩 다시 맞추는 게 제일 번거로운 일이라
+// 한 번에 돌릴 길을 둔다. 고른 슬롯이 있으면 그 슬롯들만, 없으면 지금 보고 있는 슬롯만
+$('#btnResetLayout').addEventListener('click', () => {
+  const nos = targetSlotNos();
+  pushUndo();
+  nos.forEach(no => { const s = slots[no - 1]; if (!s) return;
+    Object.entries(LAYOUT_DEFAULTS).forEach(([k, v]) => { s[k] = v; }); });
+  renderAllSlots();
+  loadInputsFromCurSlot();   // 슬라이더·숫자칸도 되돌린 값으로 맞춘다
+  persistState();
+  alert(`슬롯 ${nos.join(', ')}의 배치·크기·자간을 기본값으로 되돌렸습니다.\nCtrl+Z로 되돌릴 수 있습니다.`);
+});
+// 개별 조정 슬라이더 — 고른 슬롯 전부(없으면 지금 슬롯)에 반영한다
+const INDIV_LAYOUT_FIELDS = ALL_LAYOUT_FIELDS.map(([allId, key]) => [individualIdFor(allId), key]);
+INDIV_LAYOUT_FIELDS.forEach(([id, key]) => {
+  $('#'+id).addEventListener('input', () => {
+    const val = +$('#'+id).value;
+    targetSlotNos().forEach(no => { const s = slots[no - 1]; if (s) s[key] = val; });
+    renderAllSlots();
+    persistState();
+  });
+});
 ALL_LAYOUT_FIELDS.forEach(([id, key]) => {
   $('#'+id).addEventListener('input', () => {
     const val = +$('#'+id).value;
@@ -759,7 +837,7 @@ function renderAllSlots() {
   slots.forEach((_, i) => {
     const pg = i + 1;
     const wrap = document.createElement('div'); wrap.className = 'slot-wrap' + (pg === curSlot ? ' cur' : ''); wrap.id = 'slot'+pg;
-    wrap.innerHTML = `<div class="slot-num-row"><span class="slot-num">슬롯 ${pg}</span>
+    wrap.innerHTML = `<div class="slot-num-row"><span class="slot-num"><input type="checkbox" class="slot-pick" data-pg="${pg}" title="이 슬롯을 골라서 개별 조정에 같이 반영"/> 슬롯 ${pg}</span>
       <span class="slot-btns">
         <button class="slot-dl-btn" data-act="dl" title="이 슬롯만 PNG로 다운로드">⬇</button>
         <button class="slot-dl-btn" data-act="dup" title="이 슬롯을 복제해서 바로 뒤에 추가">⧉</button>
@@ -772,6 +850,12 @@ function renderAllSlots() {
       <div class="subtitle" id="subtitle${pg}"></div>
       <div class="bullets" id="bullets${pg}"></div>
     </div></div>`;
+    const pick = wrap.querySelector('.slot-pick');
+    pick.addEventListener('click', e => e.stopPropagation());   // 네모를 눌렀다고 슬롯이 바뀌지는 않게
+    pick.addEventListener('change', () => {
+      if (pick.checked) selectedSlots.add(pg); else selectedSlots.delete(pg);
+      updateSlotPickUi();
+    });
     wrap.addEventListener('click', () => { // 미리보기 캔버스 클릭 → 그 슬롯 편집 패널로 전환
       if (curSlot === pg) return;
       curSlot = pg; renderTabs(); loadInputsFromCurSlot();
@@ -794,6 +878,7 @@ function renderAllSlots() {
     row.appendChild(wrap);
   });
   slots.forEach((_, i) => renderSlotDom(i + 1));
+  updateSlotPickUi();   // 카드를 새로 만들었으므로 고른 표시를 다시 입힌다
 }
 function renderCurSlotDom() { renderSlotDom(curSlot); }
 /* 줄 앞에 하이픈(-) 등 마커가 있는 줄만 불릿(•)으로 표시, 없는 줄은 그대로 일반 텍스트로 표시 */
