@@ -1247,7 +1247,7 @@ async function cleanupOrphanPhotos() {
   if (!PRODUCTS.length) return;
   try {
     const used = new Set();
-    for (const p of PRODUCTS) for (const s of (p.images || [])) used.add(s.key);
+    for (const p of PRODUCTS) for (const s of (p.images || [])) for (const k of cutKeysOf(s)) used.add(k);
     const all = await idbAllKeys();
     const orphans = all.filter(k => !used.has(k));
     for (const k of orphans) await idbDel(k).catch(() => {});
@@ -1318,6 +1318,64 @@ const COVER_FIT_SLOP = 1.003;
 function coverFitBase(pw, ph, fitW, fitH) {
   return Math.max(fitW / pw, fitH / ph) * COVER_FIT_SLOP;
 }
+/* ── N컷 분할 ───────────────────────────────────────────────────────────────
+   한 장 안에 사진을 위아래로 2~4칸 나눠 담는다(메가하우스 쪽 도구의 2분할을 굿스마일·
+   부시로드에도 써달라는 요청 — 거기선 2칸, 여기선 2·3·4칸).
+
+   자료 구조: 나눈 슬라이드만 `cuts`를 가진다. `cuts[0]`은 슬라이드 자신이고(그래서
+   slide.key·scale·ox·oy는 지금까지와 똑같이 첫 칸을 가리킨다), 둘째 칸부터가 추가분이다.
+   이렇게 둔 이유는 사진 키를 slide.key로 읽는 코드가 곳곳에 있기 때문이다 — 첫 칸을
+   슬라이드 자신으로 두면 그 코드들이 그대로 동작한다. 대신 "이 상품이 쓰는 사진 키"를
+   모으는 곳(사진 청소·초기화 등)은 반드시 cutKeysOf로 둘째 칸까지 세어야 한다.
+   안 그러면 둘째 칸 사진이 "아무도 안 쓰는 사진"으로 보여 지워진다. */
+const CUT_GAP = 26;                       // 칸 사이 여백(px, 1080 기준)
+function cutsOf(slide) {
+  if (!slide) return [];
+  return (slide.cuts && slide.cuts.length > 1) ? slide.cuts : [slide];
+}
+function cutCountOf(slide) { return cutsOf(slide).length; }
+function cutKeysOf(slide) { return cutsOf(slide).map(c => c.key).filter(Boolean); }
+// 칸 하나하나의 자리 — 세로로 나누고 사이에 여백을 둔다.
+function cutSlots(fit, n) {
+  if (n <= 1) return [{ x0: fit.x0, y0: fit.y0, w: fit.w, h: fit.h }];
+  const h = (fit.h - CUT_GAP * (n - 1)) / n;
+  return Array.from({ length: n }, (_, i) => ({ x0: fit.x0, y0: fit.y0 + (h + CUT_GAP) * i, w: fit.w, h }));
+}
+/* 칸 수를 바꾼다. 늘릴 땐 **바로 뒤에 있는 사진들을 끌어와** 한 장에 합치고, 줄일 땐
+   떼어내서 다시 뒤쪽에 각각의 사진으로 돌려놓는다. "어느 사진을 넣을지 따로 고르게"
+   하지 않는 이유는, 실제 작업이 "순서대로 들어온 사진을 앞에서부터 묶는" 모양이기
+   때문이다 — 고르는 단계를 넣으면 클릭이 두 배가 된다. 묶고 나서 순서가 마음에 안 들면
+   칸 수를 1로 되돌려 떼어낸 뒤 썸네일 순서를 바꾸고 다시 묶으면 된다. */
+function setCutCount(p, idx, n) {
+  const slide = p.images[idx];
+  if (!slide) return { ok: false, msg: '사진이 없어요' };
+  n = Math.max(1, Math.min(4, n));
+  const cur = cutsOf(slide);
+  if (n === cur.length) return { ok: true };
+  if (n > cur.length) {
+    const need = n - cur.length;
+    const take = p.images.slice(idx + 1, idx + 1 + need);
+    if (take.length < need) return { ok: false, msg: `뒤에 사진이 ${need}장 더 있어야 합쳐요` };
+    // 칸 수가 바뀌면 칸 크기가 달라져 기존 배율·위치는 의미를 잃는다 — 전부 처음 자리로.
+    const keys = cur.map(c => c.key).concat(take.map(t => t.key));
+    p.images.splice(idx + 1, need);                 // 끌어온 사진들은 목록에서 빠진다
+    slide.cuts = keys.map(k => ({ key: k, scale: 1, ox: 0, oy: 0 }));
+    slide.scale = 1; slide.ox = 0; slide.oy = 0;
+  } else {
+    const keep = cur.slice(0, n), out = cur.slice(n);
+    // 떼어낸 칸은 뒤에 각각의 사진으로 돌려놓는다 — 버리면 사용자가 넣은 사진이 사라진다.
+    const freed = out.map(c => ({ ...makeBlankSlide(c.key), scale: 1, ox: 0, oy: 0 }));
+    p.images.splice(idx + 1, 0, ...freed);
+    slide.cuts = n > 1 ? keep.map(c => ({ ...c })) : null;
+    if (n === 1) { delete slide.cuts; slide.scale = keep[0].scale || 1; slide.ox = keep[0].ox || 0; slide.oy = keep[0].oy || 0; }
+  }
+  // 번호로 들고 있던 값들은 사진 수가 바뀌면 엉뚱한 곳을 가리킨다 — 다시 찾아 넣는다.
+  p.mainIndex = Math.max(0, Math.min(p.mainIndex || 0, p.images.length - 1));
+  editingIdx = idx;
+  return { ok: true };
+}
+// 떼어낸 칸을 되돌릴 때 쓰는 빈 슬라이드 한 장 (사진 키만 다시 붙인다)
+function makeBlankSlide(key) { return { key, scale: 1, ox: 0, oy: 0 }; }
 function slideHasBg(slide) { return !!slide && (slide.bgMode === 'white' || slide.bgMode === 'color'); }
 function slideBgColor(slide) { return slide.bgMode === 'white' ? '#ffffff' : (slide.bgColor || '#ffffff'); }
 /* 기준 크기는 배경을 켜든 끄든 항상 "꽉 채우기"다.
@@ -1457,8 +1515,28 @@ function drawSlide(ctx, slide, withText, textTitle, textSub, gradCfg, badgeText,
   ctx.clearRect(0, 0, CW, CH);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high'; // 원본이 저해상도라 확대될 때 최대한 부드럽게 리샘플링(품질 상한은 원본 해상도가 결정)
-  const img = slide && imgCache.get(slide.key);
-  if (img) {
+  const cuts = cutsOf(slide);
+  if (cuts.length > 1) {
+    // 나눈 칸은 각자 사진·배율·위치를 따로 가진다. 칸 사이 여백에는 바탕색이 보인다.
+    const fit = fitRectFor(slide, fr);
+    ctx.fillStyle = slideHasBg(slide) ? slideBgColor(slide) : '#ffffff';
+    ctx.fillRect(fit.x0, fit.y0, fit.w, fit.h);
+    cutSlots(fit, cuts.length).forEach((sl, i) => {
+      const c = cuts[i];
+      const im = c && imgCache.get(c.key);
+      if (!im) return;
+      const pw = im.naturalWidth, ph = im.naturalHeight;
+      const eff = coverFitBase(pw, ph, sl.w, sl.h) * (c.scale || 1);
+      const dw = pw * eff, dh = ph * eff;
+      const mx = Math.max(0, (dw - sl.w) / 2), my = Math.max(0, (dh - sl.h) / 2);
+      const ox = Math.max(-mx, Math.min(mx, c.ox || 0)), oy = Math.max(-my, Math.min(my, c.oy || 0));
+      ctx.save();
+      ctx.beginPath(); ctx.rect(sl.x0, sl.y0, sl.w, sl.h); ctx.clip();
+      ctx.drawImage(im, sl.x0 + (sl.w - dw) / 2 + ox, sl.y0 + (sl.h - dh) / 2 + oy, dw, dh);
+      ctx.restore();
+    });
+  } else if (slide && imgCache.get(slide.key)) {
+    const img = imgCache.get(slide.key);
     const pw = img.naturalWidth, ph = img.naturalHeight;
     // 틀이 켜져 있으면 틀의 투명 창에, 꺼져 있으면 캔버스 전체(CW x CH)에 맞춰
     // cover-fit — 틀 off인데도 좁은 창 기준으로 계산하면 나머지 테두리가 빈 채로 남아
@@ -1623,6 +1701,13 @@ function imageStageHtml(p) {
         </div>
         <div class="status" id="composerHint" style="margin-top:6px;">${p.images.length ? '휠: 확대/축소 · 드래그: 사진 위치 이동 · 사진 줄 빈 곳을 끌면 여러 장 선택(Ctrl+클릭으로 하나씩 추가)' : '아직 사진 없음 — 틀·문구 먼저 미리보기 중. 사진 올리면 자동으로 채워져요.'}</div>
         ${p.images.length ? `
+        <div class="bgstep" id="cutStep">
+          <span class="bgs-lab">분할</span>
+          <button type="button" id="cutPrev" title="칸 줄이기">◀</button>
+          <span class="bgv" id="cutVal">1컷</span>
+          <button type="button" id="cutNext" title="칸 늘리기">▶</button>
+          <span class="bgs-note" id="cutNote"></span>
+        </div>
         <div class="bgstep" id="bgStep">
           <span class="bgs-lab">배경</span>
           <button type="button" id="bgPrev" title="이전">◀</button>
@@ -1741,6 +1826,7 @@ function wireImageStage(p) {
   wireThumbMarquee(p);
   updateBulkUi(p);
   wireBgStepper(p);
+  wireCutStepper(p);
 
   wireGradRange(p, 'gradStart', 'start', '%');
   wireGradRange(p, 'gradWidth', 'width', '%');
@@ -2128,6 +2214,9 @@ function wireThumbMarquee(p) {
     if (!wrap) return;
     const slide = (p.images || []).find(s => s.key === wrap.dataset.key);
     if (!slide) return;
+    // 나눈 슬라이드는 칸마다 조작 대상이 달라서 작은 썸네일 위에서는 다루지 않는다.
+    // 큰 화면(캔버스)에서 칸을 짚어 조작한다.
+    if (cutCountOf(slide) > 1) return;
     e.preventDefault();   // 페이지가 같이 스크롤되지 않게
     const delta = e.deltaY < 0 ? 0.06 : -0.06;
     for (const t of targetsForBulk(p, slide)) {
@@ -2311,6 +2400,7 @@ function drawComposer(p) {
   composerScale = (rect.width || canvas.clientWidth || 315) / CW;
   updateComposerHint(p, slide);
   syncBgStepper(p, slide);
+  syncCutStepper(p);
 }
 
 /* ── 배경 고르기 ────────────────────────────────────────────────────────────
@@ -2360,6 +2450,31 @@ function syncBgStepper(p, slide) {
     ? '(배경을 깔면 사진을 줄여 그 위에 올릴 수 있어요)'
     : (targets.length > 1 ? `${targets.length}장에 함께 적용 중`
       : '[전체 보기]를 누르면 사진이 통째로 들어가요');
+}
+function syncCutStepper(p) {
+  const el = $('#cutVal');
+  if (!el) return;
+  const slide = p.images[editingIdx];
+  const n = cutCountOf(slide);
+  el.textContent = `${n}컷`;
+  const left = p.images.length - editingIdx - 1;   // 뒤에 남은 사진 수
+  $('#cutNote').textContent = n > 1
+    ? '칸마다 따로 드래그·휠로 맞춰요 (◀로 다시 떼어낼 수 있어요)'
+    : (left > 0 ? `▶를 누르면 뒤 사진과 합쳐요 (뒤에 ${left}장)` : '뒤에 합칠 사진이 없어요');
+}
+function wireCutStepper(p) {
+  const wrap = $('#cutStep');
+  if (!wrap) return;
+  const step = d => {
+    const r = setCutCount(p, editingIdx, cutCountOf(p.images[editingIdx]) + d);
+    if (!r.ok) { $('#cutNote').textContent = '⚠ ' + r.msg; return; }
+    saveProducts();
+    renderImageStage(p);
+    renderList();
+  };
+  $('#cutPrev').addEventListener('click', e => { e.stopPropagation(); step(-1); });
+  $('#cutNext').addEventListener('click', e => { e.stopPropagation(); step(+1); });
+  syncCutStepper(p);
 }
 function wireBgStepper(p) {
   const wrap = $('#bgStep');
@@ -2623,6 +2738,43 @@ function wireGradRange(p, id, key, suffix) {
   });
 }
 
+/* 나눈 슬라이드에서는 "지금 커서가 있는 칸"이 조작 대상이다. 캔버스 위 좌표를
+   1080×1350 기준으로 되돌린 뒤 어느 칸에 들어가는지 본다. 안 나눈 슬라이드면
+   지금까지처럼 슬라이드 자신이 대상이다. */
+function cutUnderPointer(p, slide, e) {
+  const cuts = cutsOf(slide);
+  if (cuts.length <= 1) return null;
+  const canvas = $('#composerCanvas');
+  if (!canvas) return null;
+  const r = canvas.getBoundingClientRect();
+  const y = (e.clientY - r.top) / (r.height || 1) * CH;
+  const slots = cutSlots(fitRectFor(slide, frameOf(p)), cuts.length);
+  let best = 0, bestD = Infinity;
+  slots.forEach((sl, i) => {
+    const d = y < sl.y0 ? sl.y0 - y : (y > sl.y0 + sl.h ? y - (sl.y0 + sl.h) : 0);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return cuts[best];
+}
+// 조작 대상 묶음 — 나눈 칸이면 그 칸 하나, 아니면 지금까지의 규칙(여러 장 선택 포함).
+function composerTargets(p, slide, e) {
+  const cut = cutUnderPointer(p, slide, e);
+  return cut ? [cut] : targetsForBulk(p, slide);
+}
+// 나눈 칸은 칸 크기를 기준으로 이동 여유를 잡아야 한다(틀 전체가 아니라).
+function clampCutOffset(p, slide, cut) {
+  const img = imgCache.get(cut.key);
+  if (!img) return;
+  const cuts = cutsOf(slide);
+  if (cuts.length <= 1) { clampSlideOffset(cut, img.naturalWidth, img.naturalHeight, frameOf(p)); return; }
+  const sl = cutSlots(fitRectFor(slide, frameOf(p)), cuts.length)[cuts.indexOf(cut)] || null;
+  if (!sl) return;
+  const eff = coverFitBase(img.naturalWidth, img.naturalHeight, sl.w, sl.h) * (cut.scale || 1);
+  const mx = Math.max(0, (img.naturalWidth * eff - sl.w) / 2);
+  const my = Math.max(0, (img.naturalHeight * eff - sl.h) / 2);
+  if (mx > 0) cut.ox = Math.max(-mx, Math.min(mx, cut.ox || 0));
+  if (my > 0) cut.oy = Math.max(-my, Math.min(my, cut.oy || 0));
+}
 let composerDragCleanup = null;
 function wireComposerInteraction(p) {
   const canvas = $('#composerCanvas');
@@ -2635,12 +2787,11 @@ function wireComposerInteraction(p) {
     const delta = e.deltaY < 0 ? 0.06 : -0.06;
     // 여러 장 골라뒀으면 같은 만큼 다 같이 키운다. 배율을 "같은 값으로 맞추는" 게 아니라
     // "같은 만큼 더하는" 이유는, 사진마다 이미 다르게 맞춰둔 배율을 뭉개지 않기 위해서다.
-    for (const t of targetsForBulk(p, slide)) {
+    for (const t of composerTargets(p, slide, e)) {
       // 배율 한계는 SCALE_MIN~SCALE_MAX(0.4~3). 1 미만이면 사진이 틀보다 작아져 둘레에
       // 여백이 생기는데, 그건 "작게 넣기"를 쓰는 사람이 의도한 결과다.
       t.scale = nextScale(t.scale, delta, e);
-      const img = imgCache.get(t.key);
-      if (img) clampSlideOffset(t, img.naturalWidth, img.naturalHeight, frameOf(p));
+      clampCutOffset(p, slide, t);
     }
     drawComposer(p); drawAllThumbs(p); updateBulkUi(p); saveProductsSoon();
   }, { passive: false });
@@ -2649,8 +2800,8 @@ function wireComposerInteraction(p) {
     const slide = p.images[editingIdx]; if (!slide) return;
     // 누르는 순간의 대상과 각자의 시작 위치를 붙잡아둔다. 움직이는 도중에 다시 계산하면
     // 선택이 바뀌었을 때 일부만 따라와서 사진들이 서로 어긋난다.
-    const targets = targetsForBulk(p, slide);
-    drag = { sx: e.clientX, sy: e.clientY, targets, start: targets.map(t => ({ ox: t.ox || 0, oy: t.oy || 0 })) };
+    const targets = composerTargets(p, slide, e);
+    drag = { sx: e.clientX, sy: e.clientY, slide, targets, start: targets.map(t => ({ ox: t.ox || 0, oy: t.oy || 0 })) };
   });
   const onMove = e => {
     if (!drag) return;
@@ -2659,10 +2810,9 @@ function wireComposerInteraction(p) {
     drag.targets.forEach((t, i) => {
       t.ox = drag.start[i].ox + dx;
       t.oy = drag.start[i].oy + dy;
-      const img = imgCache.get(t.key);
       // 사진마다 크기와 배율이 달라 움직일 수 있는 범위도 다르다. 그래서 한 장씩 따로
       // 붙잡아둔다 — 어떤 사진은 끝에 닿아 멈추고 어떤 사진은 계속 따라가게 된다.
-      if (img) clampSlideOffset(t, img.naturalWidth, img.naturalHeight, frameOf(p));
+      clampCutOffset(p, drag.slide, t);
     });
     // 끄는 동안에는 큰 캔버스만 다시 그린다. 썸네일까지 매번 다시 그리면 장수만큼 느려진다.
     drawComposer(p);
@@ -2776,7 +2926,7 @@ function resetAllProducts() {
   if (batchRunning) { alert('일괄 원고 생성이 진행 중이에요. 끝난 뒤에 초기화해주세요.'); return; }
   if (!PRODUCTS.length) { alert('이미 오늘 담아둔 상품이 없어요.'); return; }
   if (!confirm(`오늘 담아둔 상품 ${PRODUCTS.length}개를 전부 삭제할까요? (사진 포함, 되돌릴 수 없어요)`)) return;
-  PRODUCTS.forEach(p => p.images.forEach(s => { idbDel(s.key).catch(() => {}); imgCache.delete(s.key); }));
+  PRODUCTS.forEach(p => p.images.forEach(s => cutKeysOf(s).forEach(k => { idbDel(k).catch(() => {}); imgCache.delete(k); })));
   PRODUCTS = [];
   saveProducts();
   currentProductId = null;
@@ -2791,9 +2941,10 @@ async function selectProduct(id) {
   const p = getActiveProduct();
   if (!p) return;
   for (const slide of p.images) {
-    if (!imgCache.has(slide.key)) {
-      const blob = await idbGet(slide.key).catch(() => null);
-      if (blob) { try { imgCache.set(slide.key, await loadImageFromBlob(blob)); } catch {} }
+    for (const cutKey of cutKeysOf(slide)) {
+      if (imgCache.has(cutKey)) continue;
+      const blob = await idbGet(cutKey).catch(() => null);
+      if (blob) { try { imgCache.set(cutKey, await loadImageFromBlob(blob)); } catch {} }
     }
   }
   if (currentProductId === id) renderImageStage(p); // 로딩 중 다른 상품으로 전환했으면 다시 그리지 않음
@@ -3435,9 +3586,10 @@ async function harvestZip() {
 
   for (const [pi, p] of withImages.entries()) {
     for (const slide of p.images) {
-      if (!imgCache.has(slide.key)) {
-        const blob = await idbGet(slide.key).catch(() => null);
-        if (blob) { try { imgCache.set(slide.key, await loadImageFromBlob(blob)); } catch { /* 아래에서 실패로 잡힌다 */ } }
+      for (const cutKey of cutKeysOf(slide)) {        // 나눈 칸의 둘째 사진부터도 같이 불러온다
+        if (imgCache.has(cutKey)) continue;
+        const blob = await idbGet(cutKey).catch(() => null);
+        if (blob) { try { imgCache.set(cutKey, await loadImageFromBlob(blob)); } catch { /* 아래에서 실패로 잡힌다 */ } }
       }
     }
     /* 폴더 이름 앞에 순번을 붙인다. 예전엔 제목만 썼는데, 제목이 비어 있으면 전부
