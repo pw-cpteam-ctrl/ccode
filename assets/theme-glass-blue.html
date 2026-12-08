@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>유리+하늘색 테마 미리보기</title>
+<link rel="stylesheet" href="./theme-glass-blue.css"/>
+<style>
+  /* 이 페이지만의 배치 — 테마 자체와는 상관없는 부분 */
+  body { margin: 0; min-height: 100vh; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 19px; font-weight: 800; color: var(--gb-ink); margin: 0 0 4px; }
+  .lead { font-size: 12.5px; color: var(--gb-sub); margin: 0 0 22px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .sw { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw div { width: 78px; }
+  .sw i { display: block; height: 42px; border-radius: 10px; box-shadow: var(--gb-ring); }
+  .sw b { display: block; font-size: 10px; font-weight: 700; margin-top: 5px; color: var(--gb-sub); }
+  .sw code { font-size: 9.5px; color: var(--gb-muted); }
+  .shot { height: 150px; display: grid; place-items: center; color: var(--gb-muted); font-size: 12px; }
+</style>
+</head>
+<body class="gb-bg">
+<div class="wrap">
+  <h1>유리 + 하늘색 테마</h1>
+  <p class="lead">색·투명감·모서리·그림자만 떼어낸 모음. 아무 도구에나 <code>theme-glass-blue.css</code> 한 줄로 얹어 쓴다.</p>
+
+  <div class="cols">
+    <section class="gb-card">
+      <div class="gb-card-h">판 제목 <span class="gb-no">№ 01</span></div>
+      <div class="row">
+        <span class="gb-chip-dark gb-chip">각성 전</span>
+        <span class="gb-chip-accent gb-chip">각성 후</span>
+        <span class="gb-chip">기본</span>
+      </div>
+      <div class="gb-slot shot">사진이 들어가는 칸</div>
+      <div style="height:12px"></div>
+      <div class="gb-seg">
+        <button class="on">왼쪽</button><button>오른쪽</button>
+      </div>
+      <div style="height:14px"></div>
+      <label class="gb-label">확대 <span class="gb-help">100%</span></label>
+      <input class="gb-range" type="range" value="40"/>
+      <div style="height:10px"></div>
+      <label class="gb-label">가로</label>
+      <input class="gb-range" type="range" value="70"/>
+    </section>
+
+    <section class="gb-card">
+      <div class="gb-card-h">입력과 버튼 <span class="gb-no">№ 02</span></div>
+      <label class="gb-label">이름</label>
+      <input class="gb-input" value="UXI"/>
+      <div style="height:12px"></div>
+      <label class="gb-label">부제</label>
+      <input class="gb-input" placeholder="밤샘 끝의 네온 스파크"/>
+      <div style="height:16px"></div>
+      <div class="row">
+        <button class="gb-btn gb-btn-dark">저장</button>
+        <button class="gb-btn gb-btn-accent">내보내기</button>
+        <button class="gb-btn">초기화</button>
+      </div>
+      <div class="gb-card-h" style="margin-top:6px">색</div>
+      <div class="sw">
+        <div><i style="background:var(--gb-accent)"></i><b>포인트</b><code>#2fa4de</code></div>
+        <div><i style="background:var(--gb-accent-deep)"></i><b>진한 쪽</b><code>#1c86c2</code></div>
+        <div><i style="background:var(--gb-accent-light)"></i><b>연한 쪽</b><code>#8fdcfb</code></div>
+        <div><i style="background:var(--gb-ink)"></i><b>먹색</b><code>#0e0f12</code></div>
+        <div><i style="background:var(--gb-page)"></i><b>바탕</b><code>#eef6fb</code></div>
+        <div><i style="background:var(--gb-g1)"></i><b>연회색</b><code>#f3f4f6</code></div>
+      </div>
+    </section>
+  </div>
+
+  <div style="height:16px"></div>
+  <section class="gb-card gb-card-strong">
+    <div class="gb-card-h">유리가 더 진한 판 <span class="gb-no">№ 03</span></div>
+    <p class="gb-help" style="margin:0">
+      유리는 뒤가 비쳐야 티가 난다 — 배경(<code>.gb-bg</code>)의 점무늬와 하늘빛 번짐이
+      판 너머로 비치면서 생기는 깊이가 이 테마의 핵심이다. 흰 배경 위에 얹으면 그냥 흰 네모가 된다.
+    </p>
+  </section>
+</div>
+</body>
+</html>

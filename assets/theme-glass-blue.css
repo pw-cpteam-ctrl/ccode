@@ -1,0 +1,153 @@
+/* 유리+하늘색 테마 — purewith.me/gacha 화면의 "느낌"만 떼어낸 토큰 모음.
+   가져온 것: 색(팔레트), 투명한 유리판, 모서리·그림자·여백의 규칙, 배경의 은은한 번짐.
+   가져오지 않은 것: 그 사이트의 글·그림·기능·구조. 눈에 보이는 분위기만 수치로 옮긴 것이다.
+   (수치는 실제 화면에서 계산된 값을 읽어 적었다 — 눈대중이 아님)
+
+   쓰는 방법:
+     <link rel="stylesheet" href="/assets/theme-glass-blue.css">
+     <div class="gb-bg">                       ← 배경(은은한 하늘빛 번짐 + 점무늬)
+       <section class="gb-card">…</section>    ← 유리판
+       <button class="gb-btn gb-btn-dark">저장</button>
+     </div>
+   또는 토큰만 가져다 쓰기: background: var(--gb-accent);
+
+   주의 하나 — 유리(backdrop-filter)는 "뒤가 비치는" 효과라서 뒤에 깔린 게 있어야 산다.
+   흰 바탕 위에 흰 유리를 얹으면 아무 차이가 안 보인다. .gb-bg 같은 배경과 꼭 같이 쓸 것. */
+
+:root {
+  /* ── 색 ───────────────────────────────────────────── */
+  --gb-accent: #2fa4de;        /* 포인트(하늘파랑) — 버튼·슬라이더·강조 */
+  --gb-accent-deep: #1c86c2;   /* 눌렸을 때·진한 쪽 */
+  --gb-accent-light: #8fdcfb;  /* 연한 쪽 — 배지·테두리 강조 */
+  --gb-ink: #0e0f12;           /* 거의 검정 — 제목·진한 버튼 바탕 */
+  --gb-text: #1e293b;          /* 본문 글자 */
+  --gb-sub: #6a7079;           /* 보조 설명 */
+  --gb-muted: #8b919a;         /* 더 흐린 글자 */
+  --gb-line: #e2e8f0;          /* 구분선 */
+  --gb-g1: #f3f4f6;            /* 아주 연한 회색 면 */
+  --gb-g2: #e4e6ea;
+  --gb-page: #eef6fb;          /* 페이지 바탕(하늘빛 흰색) */
+
+  /* ── 유리판 ───────────────────────────────────────── */
+  --gb-glass-bg: rgba(255, 255, 255, .55);   /* 유리의 흰 기운 — 낮출수록 더 투명 */
+  --gb-glass-blur: blur(20px) saturate(1.5); /* 뒤를 흐리고 색을 살짝 진하게 */
+  --gb-glass-bg-strong: rgba(255, 255, 255, .72);
+  --gb-glass-blur-sm: blur(16px);
+
+  /* ── 모서리 ───────────────────────────────────────── */
+  --gb-r-pill: 999px;   /* 버튼·칩은 완전한 알약 모양 */
+  --gb-r-card: 22px;    /* 큰 판 */
+  --gb-r-field: 14px;   /* 입력칸·작은 칸 */
+  --gb-r-sm: 12px;
+
+  /* ── 선·그림자 ────────────────────────────────────── */
+  /* 테두리를 border가 아니라 "안쪽 그림자 1px"로 그린다 — 크기가 안 변해서
+     레이아웃이 밀리지 않고, 둥근 모서리에서 선이 더 매끈하게 보인다. */
+  --gb-ring: inset 0 0 0 1px rgba(14, 15, 18, .08);
+  --gb-ring-soft: inset 0 0 0 1px rgba(14, 15, 18, .10);
+  /* 유리판 그림자: 위쪽에 흰 빛(유리 두께) + 아래로 멀리 퍼지는 옅은 그림자 */
+  --gb-shadow-card:
+    inset 0 0 0 1px rgba(255, 255, 255, .95),
+    inset 0 1px 0 0 #fff,
+    0 22px 44px -32px rgba(14, 15, 18, .40);
+  --gb-shadow-btn: 0 6px 12px -8px rgba(14, 15, 18, .70);
+  --gb-shadow-pop: 0 8px 16px -10px rgba(14, 15, 18, .70);
+
+  /* ── 글꼴 ─────────────────────────────────────────── */
+  --gb-font: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+}
+
+/* ── 배경 ───────────────────────────────────────────────
+   하늘빛이 모서리에서 옅게 번지고, 그 위에 아주 작은 점이 깔린다.
+   유리판이 "뒤가 비치는" 느낌을 내려면 이 점무늬가 있어야 티가 난다. */
+.gb-bg {
+  background-color: var(--gb-page);
+  background-image:
+    radial-gradient(70% 30% at 0% 0%, rgba(47, 164, 222, .16), transparent 70%),
+    radial-gradient(60% 26% at 100% 60%, rgba(47, 164, 222, .10), transparent 70%),
+    radial-gradient(circle, rgba(14, 15, 18, .09) 1px, transparent 1px);
+  background-size: auto, auto, 22px 22px;
+  color: var(--gb-text);
+  font-family: var(--gb-font);
+}
+/* 사진·카드 안쪽에 쓰는 더 밝은 바탕 */
+.gb-bg-soft { background: radial-gradient(circle at 40% 35%, #fff, #e6f3fb 70%); }
+
+/* ── 유리판 ─────────────────────────────────────────── */
+.gb-card {
+  background: var(--gb-glass-bg);
+  -webkit-backdrop-filter: var(--gb-glass-blur);
+  backdrop-filter: var(--gb-glass-blur);
+  border-radius: var(--gb-r-card);
+  box-shadow: var(--gb-shadow-card);
+  padding: 18px 18px 20px;
+}
+.gb-card-strong { background: var(--gb-glass-bg-strong); }
+
+/* 판 제목 — 왼쪽에 작은 마름모, 오른쪽에 번호 */
+.gb-card-h {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 15px; font-weight: 800; color: var(--gb-ink);
+  padding-bottom: 12px; margin-bottom: 14px;
+  border-bottom: 1px solid var(--gb-line);
+}
+.gb-card-h::before { content: "✦"; color: var(--gb-accent); font-size: 13px; }
+.gb-card-h .gb-no { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--gb-muted); }
+
+/* ── 버튼 ───────────────────────────────────────────── */
+.gb-btn {
+  font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--gb-ink);
+  padding: 9px 16px; border: 0; cursor: pointer;
+  border-radius: var(--gb-r-pill);
+  background: rgba(255, 255, 255, .65);
+  -webkit-backdrop-filter: var(--gb-glass-blur-sm);
+  backdrop-filter: var(--gb-glass-blur-sm);
+  box-shadow: var(--gb-ring), var(--gb-shadow-btn);
+  transition: transform .12s, background .15s;
+}
+.gb-btn:hover { background: rgba(255, 255, 255, .85); }
+.gb-btn:active { transform: translateY(1px); }
+.gb-btn-dark { background: var(--gb-ink); color: #fff; box-shadow: var(--gb-shadow-btn); }
+.gb-btn-dark:hover { background: #22242a; }
+.gb-btn-accent { background: var(--gb-accent); color: #fff; box-shadow: var(--gb-shadow-btn); }
+.gb-btn-accent:hover { background: var(--gb-accent-deep); }
+
+/* 둘 중 하나 고르기 — 고른 쪽만 검게 */
+.gb-seg { display: flex; gap: 4px; padding: 4px; border-radius: var(--gb-r-pill);
+  background: rgba(255, 255, 255, .55); box-shadow: var(--gb-ring); }
+.gb-seg button { flex: 1; border: 0; cursor: pointer; font-family: inherit;
+  font-size: 12.5px; font-weight: 700; padding: 9px 10px; border-radius: var(--gb-r-pill);
+  background: transparent; color: var(--gb-sub); }
+.gb-seg button.on { background: var(--gb-ink); color: #fff; box-shadow: var(--gb-shadow-btn); }
+
+/* 작은 꼬리표 */
+.gb-chip { display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 700; padding: 5px 11px;
+  border-radius: var(--gb-r-pill); background: #fff; color: var(--gb-ink);
+  box-shadow: var(--gb-ring); }
+.gb-chip-dark { background: var(--gb-ink); color: #fff; box-shadow: none; }
+.gb-chip-accent { background: var(--gb-accent); color: #fff; box-shadow: none; }
+
+/* ── 입력칸 ─────────────────────────────────────────── */
+.gb-input {
+  width: 100%; box-sizing: border-box; font-family: inherit; font-size: 13px;
+  color: var(--gb-text); padding: 11px 13px; border: 0;
+  border-radius: var(--gb-r-field); background: rgba(255, 255, 255, .75);
+  box-shadow: var(--gb-ring-soft);
+}
+.gb-input:focus { outline: 0; box-shadow: inset 0 0 0 1px var(--gb-accent); }
+.gb-label { display: block; font-size: 12px; font-weight: 700; color: var(--gb-text); margin-bottom: 7px; }
+.gb-help { font-size: 11px; color: var(--gb-muted); }
+
+/* ── 슬라이더 ───────────────────────────────────────── */
+.gb-range { -webkit-appearance: none; appearance: none; width: 100%; height: 5px;
+  border-radius: var(--gb-r-pill); background: var(--gb-g2); outline: 0; }
+.gb-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 3px var(--gb-accent), var(--gb-shadow-btn);
+  cursor: pointer; }
+.gb-range::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 3px var(--gb-accent), var(--gb-shadow-btn); cursor: pointer; }
+
+/* ── 사진·미리보기가 들어가는 빈 칸 ───────────────────── */
+.gb-slot { border-radius: var(--gb-r-field); background: rgba(255, 255, 255, .6);
+  box-shadow: var(--gb-ring-soft); }
