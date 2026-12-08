@@ -352,6 +352,27 @@ button.danger{background:var(--ui-warn);color:#fff;}
 #noticeDialog{border:1px solid var(--ui-border);border-radius:14px;padding:0;max-width:560px;
   background:var(--ui-panel);color:var(--ui-text);box-shadow:0 12px 40px rgba(0,0,0,.22);}
 #noticeDialog::backdrop{background:rgba(0,0,0,.35);}
+/* 안내 팝업 셋이 같은 모양이어야 한다 — 지금까지 첫 번째만 꾸며져 있어서 나머지 둘은
+   브라우저 기본값(검은 테두리 + 각진 모서리)으로 떴다. */
+#themeNoticeDialog,#scraperUpdateDialog{border:1px solid var(--ui-border);border-radius:14px;
+  padding:0;max-width:560px;background:var(--ui-panel);color:var(--ui-text);
+  box-shadow:0 12px 40px rgba(0,0,0,.22);}
+#themeNoticeDialog::backdrop,#scraperUpdateDialog::backdrop{background:rgba(0,0,0,.35);}
+html[data-theme="glass"] #noticeDialog,
+html[data-theme="glass"] #themeNoticeDialog,
+html[data-theme="glass"] #scraperUpdateDialog{
+  border:0;border-radius:22px;background:rgba(255,255,255,.88);
+  -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.95),0 30px 60px -30px rgba(14,15,18,.55);}
+html[data-theme="glass"] .su-field{background:rgba(255,255,255,.7);border:0;
+  box-shadow:inset 0 0 0 1px rgba(14,15,18,.07);border-radius:14px;}
+html[data-theme="glass"] .su-field input{border:0;border-radius:10px;background:#fff;
+  box-shadow:inset 0 0 0 1px rgba(14,15,18,.12);}
+html[data-theme="glass"] .su-field input:focus{outline:0;
+  box-shadow:inset 0 0 0 2px var(--ui-accent);}
+html[data-theme="glass"] #noticeDialog::backdrop,
+html[data-theme="glass"] #themeNoticeDialog::backdrop,
+html[data-theme="glass"] #scraperUpdateDialog::backdrop{background:rgba(14,30,45,.35);}
 .nt-body{padding:22px 24px;}
 .nt-body h3{margin:0 0 8px;font-size:16px;font-weight:800;}
 .nt-lead{margin:0 0 12px;font-size:12.5px;color:var(--ui-sub);line-height:1.7;}
@@ -454,6 +475,20 @@ html[data-theme="glass"] .field input[type=text],
 html[data-theme="glass"] .ctl-block select{background:#fff;}
 html[data-theme="glass"] .stage-h{color:#0e0f12;}
 html[data-theme="glass"] .md-row.sel{box-shadow:0 6px 12px -8px rgba(14,15,18,.7);}
+
+/* 날짜 헤더의 "가져오기" 버튼들은 이 화면에서 제일 먼저 누르는 입구인데, 흰 판 위에
+   흰 버튼이라 눌러야 할 자리로 안 읽혔다. 세 개 다 강조색으로 채운다. */
+html[data-theme="glass"] .dayhead button.secondary{
+  background:var(--ui-accent);color:#fff;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:0 6px 14px -8px rgba(14,15,18,.75);
+}
+html[data-theme="glass"] .dayhead button.secondary:hover{background:#1c86c2;}
+/* 칸 안쪽 설명글도 흰 판 위 흰 글씨처럼 묻히지 않게 조금 진하게 */
+html[data-theme="glass"] .dayhead .status{color:#55606d;}
+/* 날짜 칸 하나하나도 바깥 판과 구분되게 살짝 더 하얗게 */
+html[data-theme="glass"] .dayhead .dh-col{background:rgba(255,255,255,.55);border-radius:16px;
+  box-shadow:inset 0 0 0 1px rgba(14,15,18,.06);padding:12px;}
 html[data-theme="glass"] .field textarea,
 html[data-theme="glass"] .field input[type=text],
 html[data-theme="glass"] .ctl-block select,
@@ -589,17 +624,22 @@ html[data-theme="glass"] .theme-toggle{border:0;background:rgba(255,255,255,.7);
 
   <dialog id="themeNoticeDialog">
     <div class="nt-body">
-      <h3>🎨 테마가 바뀌었습니다</h3>
-      <p class="nt-lead">이제 <b>두 가지 테마</b> 중에 고를 수 있어요. 기존 테마도 그대로 쓸 수 있습니다.</p>
+      <h3>✨ 새로 바뀐 것 두 가지</h3>
+      <p class="nt-lead">화면 분위기가 바뀌었고, 캐러셀 한 장을 <b>여러 칸으로 나눠 담는 기능</b>이 생겼어요.</p>
       <div class="tn-swatch">
-        <i style="background:#f0ede7"></i><i style="background:#faf8f4"></i>
         <i style="background:#eef6fb"></i><i style="background:#2fa4de"></i><i style="background:#0e0f12"></i>
+        <i style="background:#f0ede7"></i><i style="background:#faf8f4"></i>
       </div>
       <ol class="nt-list">
-        <li><b>기존 테마</b> — 지금까지 쓰던 종이 느낌의 화면이에요.</li>
-        <li><b>새 테마</b> — 하늘색 + 유리 느낌의 화면이에요.</li>
-        <li>화면 <b>오른쪽 위의 ◐ 아이콘</b>을 누르면 두 테마를 언제든 오갈 수 있어요.</li>
-        <li>고른 테마는 <b>이 브라우저에 기억</b>돼서 다음에 열 때도 그대로예요. 작업 내용에는 아무 영향이 없습니다.</li>
+        <li><b>① 새 테마가 기본이 됐어요</b> — 하늘색 + 유리 느낌의 지금 이 화면이에요.</li>
+        <li>지금까지 쓰던 <b>종이 느낌의 기존 테마</b>도 그대로 쓸 수 있어요. 화면
+          <b>오른쪽 위의 🎨 아이콘</b>을 누르면 언제든 오갈 수 있고, 고른 테마는
+          <b>이 브라우저에 기억</b>돼요. (작업 내용에는 아무 영향이 없어요)</li>
+        <li><b>② 캐러셀 한 장을 2·3·4컷으로 나눌 수 있어요</b> — 캐러셀 이미지 칸의 미리보기
+          아래에 <b>분할 ◀ 1컷 ▶</b> 줄이 생겼어요. <b>▶</b>를 누르면 <b>바로 뒤에 있는 사진</b>을
+          끌어와 한 장에 위아래로 합쳐요(최대 4컷).</li>
+        <li><b>◀</b>를 누르면 다시 떼어내서 각각의 사진으로 돌아가요 — 사진이 사라지지 않아요.
+          합친 뒤에는 <b>칸마다 따로</b> 드래그·휠로 자리를 맞출 수 있어요.</li>
       </ol>
       <div class="su-field">
         <label for="themeAckInput">읽으셨으면 아래에 <b>확인</b> 이라고 입력해주세요</label>
@@ -4450,9 +4490,12 @@ folderImportZone.addEventListener('drop', async e => {
    고른 값은 이 브라우저에만 기억한다(작업 내용과 무관). 화면을 그리기 전에 먼저
    적용해야 기존 테마가 한 번 번쩍였다가 바뀌는 게 안 보인다. */
 const THEME_KEY = 'product-sns-formatter:theme:v1';
-const THEME_NOTICE_KEY = 'product-sns-formatter:themeNoticeAck:v1';
+// 안내 내용이 바뀌면 이 번호를 올린다 — 이미 v1을 읽고 닫은 사람에게도 새 내용을 한 번 보여주기 위해서다.
+const THEME_NOTICE_KEY = 'product-sns-formatter:themeNoticeAck:v2';
+/* 기본값은 새 테마(유리/하늘). 저장된 값이 있으면 그 사람이 직접 고른 것이므로 그걸 쓴다.
+   기존 테마를 기본으로 두면 아무도 안 바꿔보고 지나가서 바꾼 의미가 없다. */
 function currentTheme() {
-  try { return localStorage.getItem(THEME_KEY) === 'glass' ? 'glass' : 'classic'; } catch { return 'classic'; }
+  try { return localStorage.getItem(THEME_KEY) === 'classic' ? 'classic' : 'glass'; } catch { return 'glass'; }
 }
 function applyTheme(name) {
   const glass = name === 'glass';
