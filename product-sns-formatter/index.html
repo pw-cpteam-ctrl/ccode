@@ -419,6 +419,41 @@ html[data-theme="glass"] button.danger{box-shadow:0 6px 12px -8px rgba(14,15,18,
 /* 세로로 늘어나는 버튼(옆 칸 높이에 맞춰 늘어남)은 알약 모서리를 주면 동그라미가 된다.
    높이가 글자 한 줄보다 훨씬 큰 이 버튼만 따로 둥근 네모로 둔다. */
 html[data-theme="glass"] .action-row .danger{border-radius:18px;white-space:normal;}
+
+/* ── 남아 있던 기존 테마 색을 새 테마 색으로 ─────────────────────────────────
+   색을 변수로 안 쓰고 코드에 직접 적어둔 곳들이 있어서, 새 테마에서도 갈색·연주황이
+   그대로 비쳤다(안내 박스·③ 번호·아래 고정 바 등). 의미가 "경고"인 색만 남기고
+   나머지는 이 테마의 색으로 바꾼다. */
+html[data-theme="glass"] .guide-box{background:rgba(255,255,255,.62);border:0;
+  box-shadow:inset 0 0 0 1px rgba(47,164,222,.35),0 22px 44px -32px rgba(14,15,18,.40);}
+html[data-theme="glass"] .guide-box>summary{color:#0e0f12;}
+html[data-theme="glass"] .gb-hint{color:var(--ui-sub);}
+html[data-theme="glass"] .guide-box .tip{background:rgba(255,255,255,.85);border:0;
+  box-shadow:inset 0 0 0 1px rgba(14,15,18,.07);color:#2a3443;}
+html[data-theme="glass"] .guide-box .tip b{color:var(--ui-accent);}
+html[data-theme="glass"] .snum.o{background:#0e0f12;}
+html[data-theme="glass"] .thumbwrap .th-star.on{color:var(--ui-accent);}
+html[data-theme="glass"] .thumbwrap canvas.msel{outline-color:var(--ui-accent);}
+html[data-theme="glass"] .bulkbar .sval{color:var(--ui-accent);}
+html[data-theme="glass"] .dockbar{background:#0e0f12;}
+html[data-theme="glass"] .dockbar button{background:rgba(255,255,255,.92);color:#0e0f12;}
+html[data-theme="glass"] .dock-stat{color:#c7ccd3;}
+html[data-theme="glass"] button.danger{background:#e2574c;}
+
+/* ── 강약 ─────────────────────────────────────────────────────────────────
+   흰 판만 이어지면 어디가 중요한지 안 보인다("하얗기만 해서 눈이 아프다").
+   세 가지로 단을 만든다: ① 바탕을 조금 더 진한 하늘색으로 내려 판이 떠 보이게,
+   ② 큰 제목 왼쪽에 색 막대를 세워 단락의 시작을 찍어주고,
+   ③ 입력칸은 판보다 더 하얗게 해서 "여기 쓰는 곳"이 먼저 눈에 들어오게. */
+html[data-theme="glass"]{ --ui-bg:#dceaf5; }
+html[data-theme="glass"] .step h2{position:relative;padding-left:11px;color:#0e0f12;}
+html[data-theme="glass"] .step h2::before{content:"";position:absolute;left:0;top:2px;bottom:2px;
+  width:3px;border-radius:999px;background:var(--ui-accent);}
+html[data-theme="glass"] .field textarea,
+html[data-theme="glass"] .field input[type=text],
+html[data-theme="glass"] .ctl-block select{background:#fff;}
+html[data-theme="glass"] .stage-h{color:#0e0f12;}
+html[data-theme="glass"] .md-row.sel{box-shadow:0 6px 12px -8px rgba(14,15,18,.7);}
 html[data-theme="glass"] .field textarea,
 html[data-theme="glass"] .field input[type=text],
 html[data-theme="glass"] .ctl-block select,
