@@ -332,6 +332,9 @@ button.danger{background:var(--ui-warn);color:#fff;}
   border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:lowercase;}
 .bgstep .bghex.bad{border-color:#d33;color:#d33;}
 .bgstep .bgs-note{font-size:10px;color:#888;}
+.bgstep .cutsel{height:24px;font-size:11px;font-family:inherit;border:1px solid #ddd;
+  border-radius:6px;background:#fff;color:#222;padding:0 4px;}
+.bgstep .cutgap{width:84px;}
 /* 하단 고정 바 */
 .paste-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:60;
   background:#2b2620;color:#fff;font-size:12.5px;font-weight:700;padding:9px 16px;border-radius:999px;
@@ -475,6 +478,28 @@ html[data-theme="glass"] .field input[type=text],
 html[data-theme="glass"] .ctl-block select{background:#fff;}
 html[data-theme="glass"] .stage-h{color:#0e0f12;}
 html[data-theme="glass"] .md-row.sel{box-shadow:0 6px 12px -8px rgba(14,15,18,.7);}
+
+/* 슬라이더 — 브라우저 기본 모양은 테두리가 두껍고 손잡이가 각져서 이 테마와 안 맞는다.
+   막대는 얇고 둥글게, 손잡이는 흰 원에 강조색 테를 두른 모양으로 바꾼다.
+   -webkit-/-moz- 두 벌이 필요한 건 브라우저마다 손잡이를 가리키는 이름이 달라서다. */
+html[data-theme="glass"] input[type=range]{
+  -webkit-appearance:none;appearance:none;height:6px;border:0;outline:0;
+  border-radius:999px;background:#d7e3ec;cursor:pointer;}
+html[data-theme="glass"] input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border:0;border-radius:999px;background:transparent;}
+html[data-theme="glass"] input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border:0;border-radius:50%;
+  background:#fff;box-shadow:inset 0 0 0 3px var(--ui-accent),0 2px 6px -2px rgba(14,15,18,.6);}
+html[data-theme="glass"] input[type=range]::-moz-range-track{
+  height:6px;border:0;border-radius:999px;background:#d7e3ec;}
+html[data-theme="glass"] input[type=range]::-moz-range-thumb{
+  width:16px;height:16px;border:0;border-radius:50%;background:#fff;
+  box-shadow:inset 0 0 0 3px var(--ui-accent),0 2px 6px -2px rgba(14,15,18,.6);}
+html[data-theme="glass"] input[type=range]:focus{outline:0;}
+/* 수치 글자도 같이 정리 — 기존 테마의 갈색이 그대로 비쳤다. */
+html[data-theme="glass"] .sval{color:var(--ui-accent);}
+html[data-theme="glass"] .bgstep .cutsel{border:0;box-shadow:inset 0 0 0 1px rgba(14,15,18,.12);
+  background:#fff;height:26px;border-radius:8px;}
 
 /* 날짜 헤더의 "가져오기" 버튼들은 이 화면에서 제일 먼저 누르는 입구인데, 흰 판 위에
    흰 버튼이라 눌러야 할 자리로 안 읽혔다. 세 개 다 강조색으로 채운다. */
@@ -1507,35 +1532,80 @@ function coverFitBase(pw, ph, fitW, fitH) {
    슬라이드 자신으로 두면 그 코드들이 그대로 동작한다. 대신 "이 상품이 쓰는 사진 키"를
    모으는 곳(사진 청소·초기화 등)은 반드시 cutKeysOf로 둘째 칸까지 세어야 한다.
    안 그러면 둘째 칸 사진이 "아무도 안 쓰는 사진"으로 보여 지워진다. */
-const CUT_GAP = 26;                       // 칸 사이 여백(px, 1080 기준)
+/* 나누는 모양은 다섯 가지 + 안 나눔. 세로로만 쌓던 것을 "가로로 나눌지 세로로 나눌지"와
+   "넷은 田자로"까지 넓힌 것이다(팀 요청).
+     rows2 위아래 2칸 · cols2 좌우 2칸 · rows3 위아래 3칸 · cols3 좌우 3칸 · grid4 田자 4칸
+   조작은 드롭다운 하나로 받는다 — 가짓수가 여섯이라 ◀▶로 넘기면 원하는 모양까지
+   몇 번을 눌러야 할지 알 수 없고, 지금 무슨 모양인지도 글자로 바로 읽히지 않는다. */
+const CUT_LAYOUTS = [
+  { key: 'none', n: 1, label: '안 나눔' },
+  { key: 'rows2', n: 2, label: '▭▭ 위아래 2칸' },
+  { key: 'cols2', n: 2, label: '▯▯ 좌우 2칸' },
+  { key: 'rows3', n: 3, label: '▭▭▭ 위아래 3칸' },
+  { key: 'cols3', n: 3, label: '▯▯▯ 좌우 3칸' },
+  { key: 'grid4', n: 4, label: '田 4칸 (2×2)' },
+];
+const CUT_GAP_DEFAULT = 26;               // 칸 사이 가름선 두께(px, 1080 기준)
+function cutLayoutOf(slide) {
+  const key = slide && slide.cutLayout;
+  const found = CUT_LAYOUTS.find(l => l.key === key);
+  if (found) return found;
+  // 모양 없이 cuts만 있는 예전 자료는 "위아래로 쌓은 것"으로 읽는다(그때 그렇게 만들었다).
+  const n = (slide && slide.cuts && slide.cuts.length) || 1;
+  return CUT_LAYOUTS.find(l => l.n === n && l.key.startsWith('rows')) || CUT_LAYOUTS[0];
+}
+function cutGapOf(slide) {
+  const v = slide && slide.cutGap;
+  return Number.isFinite(v) ? Math.max(0, Math.min(80, v)) : CUT_GAP_DEFAULT;
+}
 function cutsOf(slide) {
   if (!slide) return [];
   return (slide.cuts && slide.cuts.length > 1) ? slide.cuts : [slide];
 }
 function cutCountOf(slide) { return cutsOf(slide).length; }
 function cutKeysOf(slide) { return cutsOf(slide).map(c => c.key).filter(Boolean); }
-// 칸 하나하나의 자리 — 세로로 나누고 사이에 여백을 둔다.
-function cutSlots(fit, n) {
-  if (n <= 1) return [{ x0: fit.x0, y0: fit.y0, w: fit.w, h: fit.h }];
-  const h = (fit.h - CUT_GAP * (n - 1)) / n;
-  return Array.from({ length: n }, (_, i) => ({ x0: fit.x0, y0: fit.y0 + (h + CUT_GAP) * i, w: fit.w, h }));
+/* 칸 하나하나의 자리. 가름선(gap)은 칸과 칸 사이에만 들어간다 — 바깥 테두리에는 안 넣는다.
+   田자는 가로·세로 둘 다 한 번씩 들어간다. */
+function cutSlots(fit, layoutOrCount, gap) {
+  const layout = typeof layoutOrCount === 'object' ? layoutOrCount
+    : (CUT_LAYOUTS.find(l => l.n === layoutOrCount && l.key.startsWith('rows')) || CUT_LAYOUTS[0]);
+  const g = Number.isFinite(gap) ? gap : CUT_GAP_DEFAULT;
+  const grid = { none: [1, 1], rows2: [1, 2], cols2: [2, 1], rows3: [1, 3], cols3: [3, 1], grid4: [2, 2] }[layout.key] || [1, 1];
+  const [cols, rows] = grid;
+  const w = (fit.w - g * (cols - 1)) / cols;
+  const h = (fit.h - g * (rows - 1)) / rows;
+  const out = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    out.push({ x0: fit.x0 + (w + g) * c, y0: fit.y0 + (h + g) * r, w, h });
+  }
+  return out;
 }
-/* 칸 수를 바꾼다. 늘릴 땐 **바로 뒤에 있는 사진들을 끌어와** 한 장에 합치고, 줄일 땐
-   떼어내서 다시 뒤쪽에 각각의 사진으로 돌려놓는다. "어느 사진을 넣을지 따로 고르게"
-   하지 않는 이유는, 실제 작업이 "순서대로 들어온 사진을 앞에서부터 묶는" 모양이기
-   때문이다 — 고르는 단계를 넣으면 클릭이 두 배가 된다. 묶고 나서 순서가 마음에 안 들면
-   칸 수를 1로 되돌려 떼어낸 뒤 썸네일 순서를 바꾸고 다시 묶으면 된다. */
-function setCutCount(p, idx, n) {
+/* 모양을 바꾼다. 칸이 늘면 **바로 뒤에 있는 사진들을 끌어와** 한 장에 합치고, 줄거나
+   "안 나눔"이면 떼어내서 다시 뒤쪽에 각각의 사진으로 돌려놓는다. "어느 사진을 넣을지
+   따로 고르게" 하지 않는 이유는, 실제 작업이 "순서대로 들어온 사진을 앞에서부터 묶는"
+   모양이기 때문이다 — 고르는 단계를 넣으면 클릭이 두 배가 된다. 순서가 마음에 안 들면
+   안 나눔으로 되돌려 떼어낸 뒤 썸네일 순서를 바꾸고 다시 묶으면 된다.
+   칸 수가 같은 모양끼리(위아래 2칸 ↔ 좌우 2칸) 바꿀 때는 사진을 건드리지 않는다. */
+function setCutLayout(p, idx, key) {
   const slide = p.images[idx];
   if (!slide) return { ok: false, msg: '사진이 없어요' };
-  n = Math.max(1, Math.min(4, n));
+  const target = CUT_LAYOUTS.find(l => l.key === key);
+  if (!target) return { ok: false, msg: '모르는 모양이에요' };
   const cur = cutsOf(slide);
-  if (n === cur.length) return { ok: true };
+  const n = target.n;
+
+  if (n === cur.length) {                       // 칸 수는 그대로, 방향만 바뀜
+    slide.cutLayout = target.key;
+    if (n > 1) for (const c of cur) { c.scale = 1; c.ox = 0; c.oy = 0; }  // 칸 모양이 바뀌어 자리는 다시 잡는다
+    else { slide.scale = 1; slide.ox = 0; slide.oy = 0; }
+    editingIdx = idx;
+    return { ok: true };
+  }
   if (n > cur.length) {
     const need = n - cur.length;
     const take = p.images.slice(idx + 1, idx + 1 + need);
     if (take.length < need) return { ok: false, msg: `뒤에 사진이 ${need}장 더 있어야 합쳐요` };
-    // 칸 수가 바뀌면 칸 크기가 달라져 기존 배율·위치는 의미를 잃는다 — 전부 처음 자리로.
+    // 칸 크기가 달라지므로 기존 배율·위치는 의미를 잃는다 — 전부 처음 자리로.
     const keys = cur.map(c => c.key).concat(take.map(t => t.key));
     p.images.splice(idx + 1, need);                 // 끌어온 사진들은 목록에서 빠진다
     slide.cuts = keys.map(k => ({ key: k, scale: 1, ox: 0, oy: 0 }));
@@ -1545,9 +1615,14 @@ function setCutCount(p, idx, n) {
     // 떼어낸 칸은 뒤에 각각의 사진으로 돌려놓는다 — 버리면 사용자가 넣은 사진이 사라진다.
     const freed = out.map(c => ({ ...makeBlankSlide(c.key), scale: 1, ox: 0, oy: 0 }));
     p.images.splice(idx + 1, 0, ...freed);
-    slide.cuts = n > 1 ? keep.map(c => ({ ...c })) : null;
-    if (n === 1) { delete slide.cuts; slide.scale = keep[0].scale || 1; slide.ox = keep[0].ox || 0; slide.oy = keep[0].oy || 0; }
+    if (n === 1) {
+      delete slide.cuts;
+      slide.scale = keep[0].scale || 1; slide.ox = keep[0].ox || 0; slide.oy = keep[0].oy || 0;
+    } else {
+      slide.cuts = keep.map(c => ({ ...c, scale: 1, ox: 0, oy: 0 }));
+    }
   }
+  slide.cutLayout = target.key;
   // 번호로 들고 있던 값들은 사진 수가 바뀌면 엉뚱한 곳을 가리킨다 — 다시 찾아 넣는다.
   p.mainIndex = Math.max(0, Math.min(p.mainIndex || 0, p.images.length - 1));
   editingIdx = idx;
@@ -1700,7 +1775,7 @@ function drawSlide(ctx, slide, withText, textTitle, textSub, gradCfg, badgeText,
     const fit = fitRectFor(slide, fr);
     ctx.fillStyle = slideHasBg(slide) ? slideBgColor(slide) : '#ffffff';
     ctx.fillRect(fit.x0, fit.y0, fit.w, fit.h);
-    cutSlots(fit, cuts.length).forEach((sl, i) => {
+    cutSlots(fit, cutLayoutOf(slide), cutGapOf(slide)).forEach((sl, i) => {
       const c = cuts[i];
       const im = c && imgCache.get(c.key);
       if (!im) return;
@@ -1882,9 +1957,10 @@ function imageStageHtml(p) {
         ${p.images.length ? `
         <div class="bgstep" id="cutStep">
           <span class="bgs-lab">분할</span>
-          <button type="button" id="cutPrev" title="칸 줄이기">◀</button>
-          <span class="bgv" id="cutVal">1컷</span>
-          <button type="button" id="cutNext" title="칸 늘리기">▶</button>
+          <select id="cutLayoutSelect" class="cutsel"></select>
+          <span class="bgs-lab" id="cutGapLab">가름선</span>
+          <input type="range" id="cutGapRange" class="cutgap" min="0" max="80" value="26"/>
+          <b class="sval" id="cutGapVal">26</b>
           <span class="bgs-note" id="cutNote"></span>
         </div>
         <div class="bgstep" id="bgStep">
@@ -2631,28 +2707,52 @@ function syncBgStepper(p, slide) {
       : '[전체 보기]를 누르면 사진이 통째로 들어가요');
 }
 function syncCutStepper(p) {
-  const el = $('#cutVal');
-  if (!el) return;
+  const sel = $('#cutLayoutSelect');
+  if (!sel) return;
   const slide = p.images[editingIdx];
-  const n = cutCountOf(slide);
-  el.textContent = `${n}컷`;
+  const layout = cutLayoutOf(slide);
   const left = p.images.length - editingIdx - 1;   // 뒤에 남은 사진 수
-  $('#cutNote').textContent = n > 1
-    ? '칸마다 따로 드래그·휠로 맞춰요 (◀로 다시 떼어낼 수 있어요)'
-    : (left > 0 ? `▶를 누르면 뒤 사진과 합쳐요 (뒤에 ${left}장)` : '뒤에 합칠 사진이 없어요');
+  // 지금 가진 사진으로 못 만드는 모양은 목록에 남기되 "사진 N장 더 필요"를 붙여 잠근다 —
+  // 아예 숨기면 그런 모양이 있다는 것 자체를 모르게 된다.
+  const have = cutCountOf(slide) + left;
+  sel.innerHTML = CUT_LAYOUTS.map(l => {
+    const lack = l.n - have;
+    const dis = lack > 0 ? ' disabled' : '';
+    const tail = lack > 0 ? ` — 사진 ${lack}장 더 필요` : '';
+    return `<option value="${l.key}"${l.key === layout.key ? ' selected' : ''}${dis}>${l.label}${tail}</option>`;
+  }).join('');
+  const split = layout.n > 1;
+  $('#cutGapLab').style.display = split ? '' : 'none';
+  $('#cutGapRange').style.display = split ? '' : 'none';
+  $('#cutGapVal').style.display = split ? '' : 'none';
+  $('#cutGapRange').value = String(cutGapOf(slide));
+  $('#cutGapVal').textContent = cutGapOf(slide) + 'px';
+  $('#cutNote').textContent = split
+    ? '칸마다 따로 드래그·휠로 맞춰요'
+    : (left > 0 ? `모양을 고르면 뒤 사진과 합쳐요 (뒤에 ${left}장)` : '뒤에 합칠 사진이 없어요');
 }
 function wireCutStepper(p) {
   const wrap = $('#cutStep');
   if (!wrap) return;
-  const step = d => {
-    const r = setCutCount(p, editingIdx, cutCountOf(p.images[editingIdx]) + d);
-    if (!r.ok) { $('#cutNote').textContent = '⚠ ' + r.msg; return; }
+  $('#cutLayoutSelect').addEventListener('change', e => {
+    const r = setCutLayout(p, editingIdx, e.target.value);
+    if (!r.ok) { $('#cutNote').textContent = '⚠ ' + r.msg; syncCutStepper(p); return; }
     saveProducts();
     renderImageStage(p);
     renderList();
-  };
-  $('#cutPrev').addEventListener('click', e => { e.stopPropagation(); step(-1); });
-  $('#cutNext').addEventListener('click', e => { e.stopPropagation(); step(+1); });
+  });
+  // 가름선 두께는 끄는 동안 그림만 다시 그리고, 손을 떼면 저장한다(슬라이더는 값이 초당
+  // 수십 번 들어와서 매번 저장하면 버벅인다).
+  const gap = $('#cutGapRange');
+  gap.addEventListener('input', () => {
+    const slide = p.images[editingIdx];
+    if (!slide) return;
+    slide.cutGap = Number(gap.value);
+    $('#cutGapVal').textContent = slide.cutGap + 'px';
+    for (const c of cutsOf(slide)) clampCutOffset(p, slide, c);
+    drawComposer(p);
+  });
+  gap.addEventListener('change', () => { drawAllThumbs(p); saveProducts(); });
   syncCutStepper(p);
 }
 function wireBgStepper(p) {
@@ -2926,11 +3026,16 @@ function cutUnderPointer(p, slide, e) {
   const canvas = $('#composerCanvas');
   if (!canvas) return null;
   const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / (r.width || 1) * CW;
   const y = (e.clientY - r.top) / (r.height || 1) * CH;
-  const slots = cutSlots(fitRectFor(slide, frameOf(p)), cuts.length);
+  const slots = cutSlots(fitRectFor(slide, frameOf(p)), cutLayoutOf(slide), cutGapOf(slide));
+  // 가로·세로 둘 다 본다 — 좌우로 나눈 모양과 田자에서는 세로 위치만으로는 칸이 안 갈린다.
+  // 가름선 위를 눌렀을 때도 제일 가까운 칸이 잡히도록 "칸 밖이면 떨어진 거리"로 비교한다.
   let best = 0, bestD = Infinity;
   slots.forEach((sl, i) => {
-    const d = y < sl.y0 ? sl.y0 - y : (y > sl.y0 + sl.h ? y - (sl.y0 + sl.h) : 0);
+    const dx = x < sl.x0 ? sl.x0 - x : (x > sl.x0 + sl.w ? x - (sl.x0 + sl.w) : 0);
+    const dy = y < sl.y0 ? sl.y0 - y : (y > sl.y0 + sl.h ? y - (sl.y0 + sl.h) : 0);
+    const d = dx * dx + dy * dy;
     if (d < bestD) { bestD = d; best = i; }
   });
   return cuts[best];
@@ -2946,7 +3051,7 @@ function clampCutOffset(p, slide, cut) {
   if (!img) return;
   const cuts = cutsOf(slide);
   if (cuts.length <= 1) { clampSlideOffset(cut, img.naturalWidth, img.naturalHeight, frameOf(p)); return; }
-  const sl = cutSlots(fitRectFor(slide, frameOf(p)), cuts.length)[cuts.indexOf(cut)] || null;
+  const sl = cutSlots(fitRectFor(slide, frameOf(p)), cutLayoutOf(slide), cutGapOf(slide))[cuts.indexOf(cut)] || null;
   if (!sl) return;
   const eff = coverFitBase(img.naturalWidth, img.naturalHeight, sl.w, sl.h) * (cut.scale || 1);
   const mx = Math.max(0, (img.naturalWidth * eff - sl.w) / 2);
