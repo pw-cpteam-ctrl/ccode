@@ -368,6 +368,83 @@ button.danger{background:var(--ui-warn);color:#fff;}
 .su-hint{font-size:11px;color:var(--ui-sub);margin-top:5px;min-height:14px;}
 .su-hint.ok{color:var(--ui-ok);font-weight:700;}
 #scraperUpdateDialog button:disabled{opacity:.5;cursor:not-allowed;}
+/* ══════════════════ 새 테마: 유리 + 하늘색 ══════════════════
+   purewith.me/gacha 화면의 분위기를 수치로 옮긴 것. 색·투명감·모서리·그림자만 가져왔다.
+   이 페이지는 색을 전부 변수(--ui-*)로 쓰고 있어서, 변수만 갈아끼우면 화면 대부분이
+   따라온다. 아래 추가 규칙은 변수로는 안 되는 것(유리 효과·알약 모서리·그림자)만 적는다.
+
+   일부러 다른 폴더의 CSS 파일을 불러오지 않고 여기 적는다 — 이 레포는 폴더 하나가
+   프로젝트 하나로 독립해야 해서(CLAUDE.md 3번), 바깥 파일에 기대면 그 파일이 바뀌거나
+   배포 범위가 달라질 때 이 도구가 같이 깨진다. */
+html[data-theme="glass"]{
+  --ui-bg:#eef6fb; --ui-panel:rgba(255,255,255,.55); --ui-border:rgba(14,15,18,.10);
+  --ui-text:#1e293b; --ui-sub:#6a7079; --ui-accent:#2fa4de; --ui-card:rgba(255,255,255,.78);
+  --ui-ok:#1e7e34; --ui-ok-bg:#e8f6ee; --ui-pending:#b3661a; --ui-pending-bg:#fdf3e7;
+}
+html[data-theme="glass"] body{
+  background-color:var(--ui-bg);
+  background-image:
+    radial-gradient(70% 30% at 0% 0%, rgba(47,164,222,.16), transparent 70%),
+    radial-gradient(60% 26% at 100% 60%, rgba(47,164,222,.10), transparent 70%),
+    radial-gradient(circle, rgba(14,15,18,.09) 1px, transparent 1px);
+  background-size:auto,auto,22px 22px;
+  background-attachment:fixed;
+}
+/* 큰 판은 유리로. 테두리는 선(border) 대신 "안쪽 그림자 1px"로 그린다 — 크기가 안 변해서
+   레이아웃이 밀리지 않고 둥근 모서리에서 선이 매끈하다. */
+html[data-theme="glass"] .step,
+html[data-theme="glass"] .dayhead,
+html[data-theme="glass"] .md-list,
+html[data-theme="glass"] .guide-box,
+html[data-theme="glass"] .harvest,
+html[data-theme="glass"] .ctl-block,
+html[data-theme="glass"] .composer-ctl .ctl-block{
+  border:0;border-radius:22px;
+  background:var(--ui-panel);
+  -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.95),inset 0 1px 0 0 #fff,0 22px 44px -32px rgba(14,15,18,.40);
+}
+/* 알약 모서리는 글자가 줄바꿈되면 동그라미처럼 뭉개진다 — 실제로 "상품 초기화"가
+   두 줄로 접히며 원이 됐다. 그래서 한 줄 유지를 같이 건다. */
+html[data-theme="glass"] button{
+  border:0;border-radius:999px;white-space:nowrap;
+  box-shadow:0 6px 12px -8px rgba(14,15,18,.7);
+}
+html[data-theme="glass"] button.secondary{
+  background:rgba(255,255,255,.72);color:#0e0f12;
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  box-shadow:inset 0 0 0 1px rgba(14,15,18,.08),0 6px 12px -8px rgba(14,15,18,.7);
+}
+html[data-theme="glass"] button.danger{box-shadow:0 6px 12px -8px rgba(14,15,18,.7);}
+/* 세로로 늘어나는 버튼(옆 칸 높이에 맞춰 늘어남)은 알약 모서리를 주면 동그라미가 된다.
+   높이가 글자 한 줄보다 훨씬 큰 이 버튼만 따로 둥근 네모로 둔다. */
+html[data-theme="glass"] .action-row .danger{border-radius:18px;white-space:normal;}
+html[data-theme="glass"] .field textarea,
+html[data-theme="glass"] .field input[type=text],
+html[data-theme="glass"] .ctl-block select,
+html[data-theme="glass"] .d-title-input{
+  border:0;border-radius:14px;background:rgba(255,255,255,.78);
+  box-shadow:inset 0 0 0 1px rgba(14,15,18,.10);
+}
+html[data-theme="glass"] .chip,
+html[data-theme="glass"] .brand-opt{border:0;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(14,15,18,.08);}
+html[data-theme="glass"] .brand-opt.selected{box-shadow:0 6px 12px -8px rgba(14,15,18,.7);}
+html[data-theme="glass"] .md-row{border-radius:14px;}
+html[data-theme="glass"] h1{color:#0e0f12;letter-spacing:-.01em;}
+
+/* 테마 바꾸는 단추 — 화면 오른쪽 위에 고정. 아이콘만 누르면 바로 바뀐다. */
+.theme-toggle{position:fixed;top:14px;right:16px;z-index:60;width:40px;height:40px;
+  border-radius:999px;border:1px solid var(--ui-border);background:var(--ui-card);
+  color:#0e0f12;font-size:17px;line-height:1;cursor:pointer;padding:0;
+  box-shadow:0 6px 16px -10px rgba(0,0,0,.5);}
+.theme-toggle:hover{filter:brightness(.97);}
+html[data-theme="glass"] .theme-toggle{border:0;background:rgba(255,255,255,.7);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  box-shadow:inset 0 0 0 1px rgba(14,15,18,.08),0 6px 12px -8px rgba(14,15,18,.7);}
+@media (max-width:900px){.theme-toggle{top:8px;right:8px;width:34px;height:34px;font-size:15px;}}
+#themeNoticeDialog button:disabled{opacity:.5;cursor:not-allowed;}
+.tn-swatch{display:flex;gap:6px;margin:10px 0 14px;}
+.tn-swatch i{flex:1;height:34px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(14,15,18,.08);}
 .harvest{background:var(--ui-panel);border:1px solid var(--ui-accent);border-radius:12px;padding:15px 18px;margin-top:18px;}
 .harvest h3{margin:0 0 4px;font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:8px;}
 .harvest p{margin:0 0 11px;font-size:12px;color:var(--ui-sub);}
@@ -375,6 +452,7 @@ button.danger{background:var(--ui-warn);color:#fff;}
 </style>
 </head>
 <body>
+<button type="button" id="themeToggle" class="theme-toggle" title="테마 바꾸기">🎨</button>
 <div class="wrap">
   <h1>상품 SNS 포맷터</h1>
   <p class="sub">오늘 작업할 상품을 목록에 담고, 상품마다 ① 정보 입력 → ② 원고 생성 → ③ 캐러셀 이미지 합성까지 한 화면에서 끝내는 도구예요.</p>
@@ -471,6 +549,32 @@ button.danger{background:var(--ui-warn);color:#fff;}
         <button class="sm" id="noticeHide3d">3일간 그만보기</button>
       </div>
       <p class="nt-foot">그냥 닫으면(ESC) 다음에 접속할 때 또 보입니다.</p>
+    </div>
+  </dialog>
+
+  <dialog id="themeNoticeDialog">
+    <div class="nt-body">
+      <h3>🎨 테마가 바뀌었습니다</h3>
+      <p class="nt-lead">이제 <b>두 가지 테마</b> 중에 고를 수 있어요. 기존 테마도 그대로 쓸 수 있습니다.</p>
+      <div class="tn-swatch">
+        <i style="background:#f0ede7"></i><i style="background:#faf8f4"></i>
+        <i style="background:#eef6fb"></i><i style="background:#2fa4de"></i><i style="background:#0e0f12"></i>
+      </div>
+      <ol class="nt-list">
+        <li><b>기존 테마</b> — 지금까지 쓰던 종이 느낌의 화면이에요.</li>
+        <li><b>새 테마</b> — 하늘색 + 유리 느낌의 화면이에요.</li>
+        <li>화면 <b>오른쪽 위의 ◐ 아이콘</b>을 누르면 두 테마를 언제든 오갈 수 있어요.</li>
+        <li>고른 테마는 <b>이 브라우저에 기억</b>돼서 다음에 열 때도 그대로예요. 작업 내용에는 아무 영향이 없습니다.</li>
+      </ol>
+      <div class="su-field">
+        <label for="themeAckInput">읽으셨으면 아래에 <b>확인</b> 이라고 입력해주세요</label>
+        <input type="text" id="themeAckInput" placeholder="확인" autocomplete="off"/>
+        <div class="su-hint" id="themeAckHint"></div>
+      </div>
+      <div class="nt-actions">
+        <button class="sm" id="themeAckBtn" disabled>확인</button>
+      </div>
+      <p class="nt-foot">입력해서 확인을 누르기 전에는 이 안내가 닫히지 않습니다.</p>
     </div>
   </dialog>
 
@@ -4307,7 +4411,61 @@ folderImportZone.addEventListener('drop', async e => {
   }
 });
 
+/* ── 테마 고르기 ──────────────────────────────────────────────────────────
+   고른 값은 이 브라우저에만 기억한다(작업 내용과 무관). 화면을 그리기 전에 먼저
+   적용해야 기존 테마가 한 번 번쩍였다가 바뀌는 게 안 보인다. */
+const THEME_KEY = 'product-sns-formatter:theme:v1';
+const THEME_NOTICE_KEY = 'product-sns-formatter:themeNoticeAck:v1';
+function currentTheme() {
+  try { return localStorage.getItem(THEME_KEY) === 'glass' ? 'glass' : 'classic'; } catch { return 'classic'; }
+}
+function applyTheme(name) {
+  const glass = name === 'glass';
+  document.documentElement.setAttribute('data-theme', glass ? 'glass' : 'classic');
+  try { localStorage.setItem(THEME_KEY, glass ? 'glass' : 'classic'); } catch { }
+  const btn = $('#themeToggle');
+  if (btn) btn.title = glass ? '기존 테마로 바꾸기' : '새 테마(유리)로 바꾸기';
+}
+function setupThemeToggle() {
+  applyTheme(currentTheme());
+  const btn = $('#themeToggle');
+  if (btn) btn.addEventListener('click', () => applyTheme(currentTheme() === 'glass' ? 'classic' : 'glass'));
+}
+/* 테마가 생겼다는 안내 — "확인" 두 글자를 입력해야 닫힌다. ESC·여백 클릭으로는 안 닫힌다.
+   막는 방법은 스크래퍼 안내와 같다(cancel 막기 + 닫히면 다시 열기) — 크롬은 사용자가
+   페이지를 아직 안 건드린 상태의 ESC는 cancel 막기를 무시하기 때문이다. */
+function setupThemeNotice() {
+  const dlg = $('#themeNoticeDialog');
+  if (!dlg) return;
+  try { if (localStorage.getItem(THEME_NOTICE_KEY)) return; } catch { return; }
+  if (document.querySelector('dialog[open]')) return;   // 다른 안내가 떠 있으면 다음 접속에
+  const input = $('#themeAckInput'), hint = $('#themeAckHint'), okBtn = $('#themeAckBtn');
+  const norm = v => String(v || '').replace(/\s+/g, '');
+  input.value = ''; okBtn.disabled = true; hint.textContent = ''; hint.classList.remove('ok');
+  input.addEventListener('input', () => {
+    const match = norm(input.value) === '확인';
+    okBtn.disabled = !match;
+    hint.textContent = !input.value.trim() ? '' : (match ? '확인 버튼을 눌러주세요' : '"확인" 이라고 입력해주세요');
+    hint.classList.toggle('ok', match);
+  });
+  let acked = false;
+  okBtn.addEventListener('click', () => {
+    acked = true;
+    try { localStorage.setItem(THEME_NOTICE_KEY, '1'); } catch { }
+    dlg.close();
+  });
+  dlg.addEventListener('cancel', e => e.preventDefault());
+  dlg.addEventListener('close', () => {
+    if (acked) return;
+    setTimeout(() => { if (!dlg.open) { try { dlg.showModal(); } catch { } } }, 0);
+  });
+  dlg.showModal();
+  setTimeout(() => { try { input.focus(); } catch { } }, 0);
+}
+
 (async function init() {
+  setupThemeToggle();
+  setupThemeNotice();
   setupNotice();
   // 버전 확인은 바깥 주소를 다녀오므로 화면 그리기를 붙잡지 않게 기다리지 않는다.
   setupScraperUpdateNotice();
