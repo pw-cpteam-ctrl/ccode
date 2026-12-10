@@ -113,6 +113,7 @@ code{background:var(--panel);border:1px solid var(--line-soft);border-radius:4px
 .rowcard[data-pane=periods]{--sec:var(--c-span);--sec2:var(--c-span2);--sec-soft:var(--c-span-soft);--sec-ink:var(--c-span-ink)}
 .rowcard[data-pane=notion]{--sec:var(--c-notion);--sec2:var(--c-notion2);--sec-soft:var(--c-notion-soft);--sec-ink:var(--c-notion-ink)}
 .rowcard[data-pane=stock]{--sec:var(--c-stock);--sec2:var(--c-stock2);--sec-soft:var(--c-stock-soft);--sec-ink:var(--c-stock-ink)}
+.rowcard[data-pane=year]{--sec:#be185d;--sec2:#f472b6;--sec-soft:#fce7f3;--sec-ink:#be185d}
 /* 가로줄 카드는 생김새가 다 같아서 줄줄이 늘어서면 구분이 안 된다. 왼쪽 색막대로 각자
    무슨 작업인지 색부터 보이게 한다(고르기 전에도). */
 .rowcard{border-left-width:5px;border-left-color:var(--sec2)}
@@ -140,6 +141,7 @@ code{background:var(--panel);border:1px solid var(--line-soft);border-radius:4px
 #pane-periods{--sec:var(--c-span);--sec2:var(--c-span2);--sec-soft:var(--c-span-soft);--sec-ink:var(--c-span-ink)}
 #pane-notion{--sec:var(--c-notion);--sec2:var(--c-notion2);--sec-soft:var(--c-notion-soft);--sec-ink:var(--c-notion-ink)}
 #pane-stock{--sec:var(--c-stock);--sec2:var(--c-stock2);--sec-soft:var(--c-stock-soft);--sec-ink:var(--c-stock-ink)}
+#pane-year{--sec:#be185d;--sec2:#f472b6;--sec-soft:#fce7f3;--sec-ink:#be185d}
 /* 열려 있는 작업 화면의 색이 바깥 카드(.work) 테두리·버튼까지 따라오게 끌어올린다 */
 .work:has(#pane-period.on){--sec:var(--c-collect);--sec2:var(--c-collect2);--sec-soft:var(--c-collect-soft);--sec-ink:var(--c-collect-ink)}
 .work:has(#pane-matchup.on){--sec:var(--c-vs);--sec2:var(--c-vs2);--sec-soft:var(--c-vs-soft);--sec-ink:var(--c-vs-ink)}
@@ -147,6 +149,7 @@ code{background:var(--panel);border:1px solid var(--line-soft);border-radius:4px
 .work:has(#pane-periods.on){--sec:var(--c-span);--sec2:var(--c-span2);--sec-soft:var(--c-span-soft);--sec-ink:var(--c-span-ink)}
 .work:has(#pane-notion.on){--sec:var(--c-notion);--sec2:var(--c-notion2);--sec-soft:var(--c-notion-soft);--sec-ink:var(--c-notion-ink)}
 .work:has(#pane-stock.on){--sec:var(--c-stock);--sec2:var(--c-stock2);--sec-soft:var(--c-stock-soft);--sec-ink:var(--c-stock-ink)}
+.work:has(#pane-year.on){--sec:#be185d;--sec2:#f472b6;--sec-soft:#fce7f3;--sec-ink:#be185d}
 .pane{display:none}
 .pane.on{display:block}
 .step{font-size:13px;font-weight:700;color:var(--text);margin:0 0 8px}
@@ -182,6 +185,30 @@ details.more .in{font-size:12px;color:var(--sub);line-height:1.7;margin-top:8px}
 .matchup-pair .mp-num{font-size:12px;color:var(--faint);font-weight:700;text-align:center;padding-bottom:9px}
 .matchup-pair label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text)}
 .matchup-pair input{width:100%}
+
+/* ── 1년 추이: 달마다 네 칸(예고·마또메 × X·인스타) ──
+   48개를 한 칸씩 붙여넣는 건 사람이 할 짓이 아니라, 통째로 붙여넣으면 글 번호에서 날짜를
+   뽑아 달별로 꽂는다. 다만 그 날짜 계산이 틀릴 수도 있으므로 칸마다 날짜를 같이 보여준다 —
+   조용히 엉뚱한 달에 들어가는 것만은 막아야 한다. */
+.yr-table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:12px}
+.yr-table th{background:none;color:var(--sub);font-size:11px;font-weight:700;padding:0 6px 4px;text-align:left;position:static}
+.yr-table td{padding:0 4px;border:0;background:none;text-align:left}
+.yr-m{font-weight:700;color:var(--text);white-space:nowrap;width:42px}
+.yr-cell{position:relative}
+.yr-cell input{width:100%;font-size:11px;padding:6px 8px}
+.yr-cell input.filled{background:var(--sec-soft);border-color:var(--sec2)}
+.yr-cell input.wrongmonth{background:var(--bad-soft);border-color:var(--bad)}
+.yr-when{font-size:10px;color:var(--faint);margin-top:2px;height:12px;white-space:nowrap;overflow:hidden}
+.yr-when.bad{color:var(--bad);font-weight:700}
+.yr-swap{border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:11px;padding:4px 7px;border-radius:7px;cursor:pointer}
+.yr-swap:hover{background:var(--sec-soft);color:var(--sec-ink);filter:none}
+.yr-paste{width:100%;min-height:76px;font-size:12px;font-family:inherit;line-height:1.5}
+.yr-count{font-size:12px;color:var(--sub)}
+.yr-count b{color:var(--sec-ink)}
+@media (max-width:980px){.yr-table,.yr-table tbody,.yr-table tr,.yr-table td{display:block;width:100%}
+  .yr-table thead{display:none}
+  .yr-table tr{border:1px solid var(--line-soft);border-radius:10px;padding:8px;margin-bottom:8px}
+  .yr-m{margin-bottom:4px}}
 
 /* ── 오른쪽 결과 열: 화면에 붙되 화면보다 커지지 않게(안쪽만 스크롤) ── */
 .side{position:sticky;top:20px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 40px)}
@@ -298,6 +325,11 @@ details.more .in{font-size:12px;color:var(--sub);line-height:1.7;margin-top:8px}
         <button class="rowcard" data-pane="notion" onclick="pickPane(this)">
           <span class="ttl">📋 노션으로 보내기</span>
           <span class="body">방금 만든 리포트의 표를 스크린샷이 아니라 진짜 노션 표로 만듭니다 · 검색·정렬·편집 가능</span>
+          <span class="arrow">›</span>
+        </button>
+        <button class="rowcard" data-pane="year" onclick="pickPane(this)">
+          <span class="ttl">📈 1년 반응 추이</span>
+          <span class="body">월별 글(예고·마또메)을 1년치 모아 반응이 어떻게 달라졌는지 봅니다 · 링크를 통째로 붙여넣으면 달별로 알아서 들어가요</span>
           <span class="arrow">›</span>
         </button>
         <button class="rowcard" id="stockCard" data-pane="stock" onclick="pickPane(this)">
@@ -441,6 +473,50 @@ details.more .in{font-size:12px;color:var(--sub);line-height:1.7;margin-top:8px}
         </div>
 
         <!-- ⑥ 오늘 재고 기록 -->
+        <!-- ⑦ 1년 반응 추이 -->
+        <div class="pane" id="pane-year">
+          <h2>📈 1년 반응 추이</h2>
+          <p class="lead">달마다 올린 글(예고·마또메)을 1년치 모아, 반응이 어떻게 달라졌는지 봅니다.
+            <b>링크를 통째로 붙여넣으면 달별로 알아서 들어갑니다</b> — 글 주소 안에 올린 날짜가 들어있거든요.</p>
+
+          <div class="step">① 링크를 한꺼번에 붙여넣으세요</div>
+          <textarea class="yr-paste" id="yrPaste" placeholder="X·인스타 주소를 몇 개든 붙여넣으세요. 줄바꿈이든 띄어쓰기든 상관없습니다.&#10;예) https://x.com/... https://www.instagram.com/p/..."></textarea>
+          <div class="actbar" style="margin-top:8px">
+            <button class="secondary" onclick="yrAutoFill()">📥 달별로 자동 배치</button>
+            <button class="ghost" onclick="yrClear()">전부 비우기</button>
+            <span class="summary" id="yrSummary">아직 넣은 링크가 없습니다.</span>
+          </div>
+
+          <div class="step" style="margin-top:16px">② 들어간 자리를 확인하세요
+            <span class="muted" style="font-weight:400">— 칸 아래 날짜가 글을 올린 날입니다. 자리가 바뀌었으면 ↔ 로 맞바꾸거나 직접 옮기세요.</span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="yr-table">
+              <thead><tr><th></th><th>신규 예고 · X</th><th>신규 예고 · 인스타</th><th>마또메 · X</th><th>마또메 · 인스타</th><th></th></tr></thead>
+              <tbody id="yrBody"></tbody>
+            </table>
+          </div>
+
+          <div class="fields" style="margin-top:4px">
+            <label class="field"><span>어느 해인가요?</span>
+              <input id="yrYear" type="number" min="2000" max="2100" step="1" onchange="yrRender()"></label>
+          </div>
+
+          <div class="actbar">
+            <button class="big" onclick="yrRun()">📈 수집 시작</button>
+            <span class="summary" id="yrRunSummary">링크를 넣으면 여기에 몇 건을 읽을지 나옵니다.</span>
+          </div>
+          <details class="more">
+            <summary>중간에 끊기면 어떻게 하나요?</summary>
+            <div class="in">
+              <b>같은 버튼을 다시 누르면 됩니다.</b> 한 번 읽은 글은 기록해두기 때문에, 이미 읽은 건 건너뛰고
+              남은 것만 읽어요. 48개를 한 번에 안 돌리고 <b>몇 번에 나눠 돌려도</b> 마지막에 전부 모입니다.<br>
+              글 하나당 10초쯤 걸려서 48개면 처음엔 8~12분 정도 걸리고, 두 번째부터는 거의 안 걸립니다.<br>
+              넣은 링크는 이 컴퓨터에 저장돼서, 창을 닫았다 열어도 그대로 있습니다.
+            </div>
+          </details>
+        </div>
+
         <div class="pane" id="pane-stock">
           <h2>📦 오늘 재고 기록</h2>
           <p class="lead">네이버 스토어의 지금 재고만 기록해요. SNS 수집(몇 분)과 로그인 없이 수십 초면 끝나요.</p>
@@ -853,6 +929,182 @@ function collect(mode) {
 
 // 재생성은 별도 화면이 아니라 같은 화면의 두 번째 버튼 — 키워드·재고 표시를 두 번
 // 입력할 일이 없게 위 설정을 그대로 씀
+
+// ── 📈 1년 반응 추이 ──────────────────────────────────────────────────────────
+// 48개(12개월 × 예고·마또메 × X·인스타)를 한 칸씩 붙여넣는 건 사람이 할 짓이 아니다.
+// 다행히 글 주소 안에 올린 날짜가 들어 있어서, 통째로 붙여넣으면 달별로 꽂을 수 있다.
+//
+// 다만 그 날짜 계산이 틀릴 수도 있으므로(특히 인스타는 확인할 방법이 마땅치 않다) 칸마다
+// 날짜를 같이 보여준다 — 조용히 엉뚱한 달에 들어가는 것이 가장 나쁘다.
+var YR_KINDS = ['신규 예고', '마또메'];
+var YR_SLOTS = ['pwA', 'bhA', 'pwB', 'bhB'];   // 예고 X, 예고 인스타, 마또메 X, 마또메 인스타
+var yrData = {};   // { '1': {pwA:'', bhA:'', pwB:'', bhB:''}, ... }
+
+var IG_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+// 주소에서 '올린 날'을 뽑는다. X는 글 번호 안에 시각이 들어 있고(스노우플레이크),
+// 인스타는 주소의 글자가 번호를 64진법으로 적은 것이라 되돌리면 시각이 나온다.
+function yrDateOf(url) {
+  var x = String(url).match(/(?:twitter|x)\.com\/[^/]+\/status(?:es)?\/(\d+)/i);
+  if (x) { try { return new Date(Number((BigInt(x[1]) >> 22n) + 1288834974657n)); } catch (e) { return null; } }
+  var ig = String(url).match(/instagram\.com\/(?:[^/]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)/i);
+  if (ig) {
+    try {
+      var n = 0n;
+      for (var i = 0; i < ig[1].length; i++) {
+        var k = IG_ALPHABET.indexOf(ig[1][i]);
+        if (k < 0) return null;
+        n = n * 64n + BigInt(k);
+      }
+      return new Date(Number(n >> 23n) + 1314220021721);
+    } catch (e) { return null; }
+  }
+  return null;
+}
+function yrPlatformOf(url) {
+  if (/(?:twitter|x)\.com\//i.test(url)) return 'twitter';
+  if (/instagram\.com\//i.test(url)) return 'instagram';
+  return null;
+}
+function yrKstMonth(d) {
+  // 올린 날은 한국 날짜로 봐야 한다 — 밤 늦게 올린 글이 하루 밀려 다른 달로 가지 않게.
+  var k = new Date(d.getTime() + 9 * 3600 * 1000);
+  return { y: k.getUTCFullYear(), m: k.getUTCMonth() + 1, day: k.getUTCDate() };
+}
+
+function yrLoad() {
+  try { yrData = JSON.parse(localStorage.getItem('yrData') || '{}') || {}; } catch (e) { yrData = {}; }
+  var y = localStorage.getItem('yrYear');
+  document.getElementById('yrYear').value = y || new Date().getFullYear();
+}
+function yrSave() {
+  // 48개를 다시 붙여넣게 만드는 것만은 피한다 — 창을 닫았다 열어도 그대로 있어야 한다.
+  try {
+    localStorage.setItem('yrData', JSON.stringify(yrData));
+    localStorage.setItem('yrYear', document.getElementById('yrYear').value);
+  } catch (e) { /* 저장이 막혀 있어도 화면은 그대로 쓸 수 있게 둔다 */ }
+}
+function yrCell(m, slot) { return (yrData[m] || {})[slot] || ''; }
+function yrSet(m, slot, url) {
+  if (!yrData[m]) yrData[m] = {};
+  yrData[m][slot] = String(url || '').trim();
+  yrSave();
+}
+
+function yrRender() {
+  var year = Number(document.getElementById('yrYear').value) || new Date().getFullYear();
+  var body = document.getElementById('yrBody');
+  var html = '';
+  for (var m = 1; m <= 12; m++) {
+    var cells = YR_SLOTS.map(function (slot) {
+      var url = yrCell(m, slot);
+      var d = url ? yrDateOf(url) : null;
+      var when = '', bad = false;
+      if (url && !d) { when = '날짜를 못 읽음'; bad = true; }
+      else if (d) {
+        var k = yrKstMonth(d);
+        when = k.y + '-' + String(k.m).padStart(2, '0') + '-' + String(k.day).padStart(2, '0');
+        bad = (k.m !== m || k.y !== year);     // 이 칸이 맞는 달인지
+        if (bad) when += ' ⚠ 다른 달';
+      }
+      var want = slot.charAt(0) === 'p' ? 'twitter' : 'instagram';
+      var got = url ? yrPlatformOf(url) : null;
+      if (url && got && got !== want) { when = (want === 'twitter' ? 'X 칸인데 인스타 주소' : '인스타 칸인데 X 주소'); bad = true; }
+      return '<td class="yr-cell">'
+        + '<input value="' + yrEsc(url) + '" placeholder="' + (want === 'twitter' ? 'x.com/...' : 'instagram.com/p/...') + '"'
+        + ' class="' + (url ? (bad ? 'wrongmonth' : 'filled') : '') + '"'
+        + ' oninput="yrSet(' + m + ',\'' + slot + '\',this.value);yrRender()">'
+        + '<div class="yr-when' + (bad ? ' bad' : '') + '">' + yrEsc(when) + '</div></td>';
+    }).join('');
+    html += '<tr><td class="yr-m">' + m + '월</td>' + cells
+      + '<td><button class="yr-swap" onclick="yrSwap(' + m + ')" title="이 달의 예고와 마또메를 맞바꿉니다">↔</button></td></tr>';
+  }
+  body.innerHTML = html;
+  yrUpdateCount();
+}
+function yrEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+// 예고와 마또메는 주소만 봐서는 구분할 수 없다. 자동 배치는 '먼저 올린 쪽이 예고'로 놓는데,
+// 그게 반대인 달이 있을 수 있어서 한 번에 맞바꾸는 버튼을 둔다.
+function yrSwap(m) {
+  var d = yrData[m] || {};
+  var t = d.pwA; d.pwA = d.pwB; d.pwB = t;
+  var t2 = d.bhA; d.bhA = d.bhB; d.bhB = t2;
+  yrData[m] = d; yrSave(); yrRender();
+}
+
+function yrAutoFill() {
+  var box = document.getElementById('yrPaste');
+  var urls = (box.value || '').split(/[\s,]+/).map(function (u) { return u.trim(); })
+    .filter(function (u) { return /^https?:\/\//i.test(u); });
+  if (urls.length === 0) { alert('붙여넣은 주소가 없어요. X나 인스타 주소를 넣어주세요.'); return; }
+
+  var year = Number(document.getElementById('yrYear').value) || new Date().getFullYear();
+  var placed = 0, skipped = [], otherYear = 0;
+  // 먼저 올린 글이 예고, 나중 글이 마또메라고 보고 넣는다. 한 달에 같은 플랫폼 글이 셋 이상이면
+  // 남는 것은 넣지 않고 알려준다 — 임의로 덮어쓰면 사용자가 눈치채지 못한다.
+  var buckets = {};
+  urls.forEach(function (u) {
+    var plat = yrPlatformOf(u), d = yrDateOf(u);
+    if (!plat || !d) { skipped.push(u); return; }
+    var k = yrKstMonth(d);
+    if (k.y !== year) { otherYear++; return; }
+    var key = k.m + '|' + plat;
+    (buckets[key] = buckets[key] || []).push({ u: u, t: d.getTime() });
+  });
+  Object.keys(buckets).forEach(function (key) {
+    var m = Number(key.split('|')[0]), plat = key.split('|')[1];
+    var list = buckets[key].sort(function (a, b) { return a.t - b.t; });
+    var slots = plat === 'twitter' ? ['pwA', 'pwB'] : ['bhA', 'bhB'];
+    for (var i = 0; i < list.length; i++) {
+      if (i < slots.length) { yrSet(m, slots[i], list[i].u); placed++; }
+      else skipped.push(list[i].u);
+    }
+  });
+  yrRender();
+  var msg = placed + '개를 달별로 넣었어요.';
+  if (otherYear) msg += ' ' + otherYear + '개는 ' + year + '년 글이 아니라 건너뛰었어요.';
+  if (skipped.length) msg += ' ' + skipped.length + '개는 자리가 모자라거나 주소를 못 알아봐서 못 넣었어요.';
+  document.getElementById('yrSummary').textContent = msg;
+  if (placed > 0) box.value = '';
+}
+
+function yrClear() {
+  if (!confirm('넣어둔 링크를 전부 지울까요? 되돌릴 수 없어요.')) return;
+  yrData = {}; yrSave(); yrRender();
+  document.getElementById('yrSummary').textContent = '전부 비웠습니다.';
+}
+
+function yrPairs() {
+  var pairs = [];
+  for (var m = 1; m <= 12; m++) {
+    [['pwA', 'bhA', 0], ['pwB', 'bhB', 1]].forEach(function (x) {
+      var pw = yrCell(m, x[0]), bh = yrCell(m, x[1]);
+      if (!pw && !bh) return;
+      pairs.push({ label: String(m).padStart(2, '0') + '월 ' + YR_KINDS[x[2]], pw: pw || undefined, bh: bh || undefined });
+    });
+  }
+  return pairs;
+}
+function yrUpdateCount() {
+  var pairs = yrPairs();
+  var links = pairs.reduce(function (n, p) { return n + (p.pw ? 1 : 0) + (p.bh ? 1 : 0); }, 0);
+  var el = document.getElementById('yrRunSummary');
+  if (links === 0) { el.textContent = '링크를 넣으면 여기에 몇 건을 읽을지 나옵니다.'; return; }
+  var mins = Math.max(1, Math.round(links * 10 / 60));
+  el.innerHTML = '<b>' + links + '개</b> 링크 · ' + pairs.length + '줄 — 처음 읽으면 ' + mins + '분쯤 걸려요(이미 읽은 건 건너뜁니다).';
+}
+
+function yrRun() {
+  var pairs = yrPairs();
+  if (pairs.length === 0) { alert('아직 링크가 없어요. 위에 붙여넣고 [달별로 자동 배치]를 눌러주세요.'); return; }
+  var year = Number(document.getElementById('yrYear').value) || new Date().getFullYear();
+  var body = withBrand({ title: year + '년 신규 예고 · 마또메 반응 추이', pairs: pairs });
+  runOrAlert(function () {
+    return fetch('/api/matchup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  });
+}
+
 function rebuild() {
   const body = withBrand({
     stockMode: document.getElementById('stockMode').value,
@@ -1082,6 +1334,7 @@ maybeShowWhatsNew();
 loadBrands();
 bindRememberedInputs();
 restoreMatchupDraft(); // 저장해둔 이름·링크·쌍 개수를 되살림(없으면 빈 한 쌍)
+yrLoad(); yrRender();  // 1년 추이에 넣어둔 링크도 되살림 — 48개를 다시 붙여넣게 하지 않는다
 // 입력할 때마다 저장 — 칸이 나중에 늘어나도 걸리게 컨테이너에 한 번만 붙임
 document.getElementById('matchupPairs').addEventListener('input', saveMatchupDraft);
 document.getElementById('matchupTitle').addEventListener('input', saveMatchupDraft);
