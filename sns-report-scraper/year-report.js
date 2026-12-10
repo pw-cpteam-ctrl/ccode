@@ -1,5 +1,5 @@
 /**
- * 📈 1년 반응 추이 리포트 — 달마다 올린 글(예고·마또메)의 반응이 어떻게 달라졌는지.
+ * 📈 1년 반응 추이 리포트 — 달마다 올린 글(예고·마토메)의 반응이 어떻게 달라졌는지.
  *
  * 왜 맞대결 리포트로는 안 되나 — 맞대결은 '당사 글 하나 vs 경쟁사 글 하나'를 나란히 놓는
  * 화면이다. 여기서는 양쪽이 당사·경쟁사가 아니라 **같은 계정의 X와 인스타**이고, 보고 싶은
@@ -10,12 +10,19 @@
 const fs = require('fs');
 const path = require('path');
 
-const KINDS = ['신규 예고', '마또메'];
+const KINDS = ['신규 예고', '마토메'];
+// 예전에 저장해둔 입력에는 '마또메'로 적혀 있다. 이름만 바꾸고 끝내면 그 파일들이
+// 통째로 '알 수 없는 줄'로 빠져 1년치가 사라진다 — 옛 이름도 계속 받아준다.
+const KIND_ALIAS = { '마또메': '마토메' };
+function kindIndex(name) {
+  const n = String(name || '').trim();
+  return KINDS.indexOf(KIND_ALIAS[n] || n);
+}
 const SERIES = [
   { key: 'pw-0', label: '예고 · X', color: '#1d4ed8', kind: 0, side: 'pw' },
   { key: 'bh-0', label: '예고 · 인스타', color: '#be185d', kind: 0, side: 'bh' },
-  { key: 'pw-1', label: '마또메 · X', color: '#60a5fa', kind: 1, side: 'pw', dash: true },
-  { key: 'bh-1', label: '마또메 · 인스타', color: '#f9a8d4', kind: 1, side: 'bh', dash: true },
+  { key: 'pw-1', label: '마토메 · X', color: '#60a5fa', kind: 1, side: 'pw', dash: true },
+  { key: 'bh-1', label: '마토메 · 인스타', color: '#f9a8d4', kind: 1, side: 'bh', dash: true },
 ];
 const METRICS = [
   { key: 'likes', label: '좋아요', icon: '❤️' },
@@ -35,7 +42,7 @@ function num(v) {
 const comma = n => (n === null || n === undefined ? '-' : Number(n).toLocaleString('ko-KR'));
 
 /**
- * 쌍 목록을 '월 × 종류' 격자로 바꾼다. 라벨이 '03월 마또메-2'처럼 생겼다는 것을 이용한다.
+ * 쌍 목록을 '월 × 종류' 격자로 바꾼다. 라벨이 '03월 마토메-2'처럼 생겼다는 것을 이용한다.
  * 나눠 올린 달(-1·-2)은 같은 칸에 합산한다 — 한 종류를 두 번에 나눠 올린 것이므로
  * 그 달의 반응은 둘을 더한 것이 맞다.
  */
@@ -46,7 +53,7 @@ function buildGrid(pairs) {
     const m = /^(\d{1,2})월\s*(.+?)(?:-\d+)?$/.exec(String(p.label || '').trim());
     if (!m) { unknown.push(p); return; }
     const month = Number(m[1]);
-    const kind = KINDS.indexOf(m[2].trim());
+    const kind = kindIndex(m[2]);
     if (!(month >= 1 && month <= 12) || kind < 0) { unknown.push(p); return; }
     grid[month] = grid[month] || {};
     const cell = grid[month][kind] = grid[month][kind] || { pw: {}, bh: {}, posts: [] };
@@ -85,10 +92,22 @@ function linePath(values, min, max, w, h) {
 
 function chart(grid, metric) {
   const series = SERIES.filter(s => !(metric.xOnly && s.side === 'bh'));
-  const data = series.map(s => ({
+  let data = series.map(s => ({
     ...s,
     values: Array.from({ length: 12 }, (_, i) => valueAt(grid, i + 1, s.kind, s.side, metric.key)),
   }));
+  // 1년 내내 0~2건에 머무는 선은 바닥에 붙은 평평한 줄로만 보여서 자리만 차지한다
+  // (X 댓글이 그랬다). 빼고, 뺐다는 사실은 제목 옆에 적어 조용히 사라지지 않게 한다.
+  const FLAT = 2;
+  const flat = data.filter(s => {
+    const vs = s.values.filter(v => v !== null);
+    return vs.length > 0 && Math.max(...vs) <= FLAT;
+  });
+  const shown = data.filter(s => !flat.includes(s));
+  const flatNote = flat.length && shown.length
+    ? ` <span class="sub2">(${flat.map(s => esc(s.label)).join(', ')}는 연중 ${FLAT}건 이하로 제외)</span>` : '';
+  if (shown.length) data = shown;
+
   const all = data.flatMap(s => s.values).filter(v => v !== null);
   if (all.length === 0) return '';
   const max = Math.max(...all), min = 0;
@@ -112,7 +131,7 @@ function chart(grid, metric) {
     `<span class="lg"><i style="background:${s.color}${s.dash ? ';opacity:.75' : ''}"></i>${esc(s.label)}</span>`).join('');
 
   return `<section class="card">
-    <h3>${metric.icon} 월별 ${esc(metric.label)}${metric.xOnly ? ' <span class="sub2">(X만 해당)</span>' : ''}</h3>
+    <h3>${metric.icon} 월별 ${esc(metric.label)}${metric.xOnly ? ' <span class="sub2">(X만 해당)</span>' : ''}${flatNote}</h3>
     <div class="legend">${legend}</div>
     <div class="chart-wrap"><svg viewBox="-42 -8 ${W + 60} ${H + 34}" preserveAspectRatio="none" class="chart">
       ${grids}${months}${lines}
@@ -159,9 +178,9 @@ function summary(grid) {
   };
   const cards = [
     { k: '예고 평균 좋아요 (X)', v: avg(0, 'pw', 'likes'), s: count(0) + '개월' },
-    { k: '마또메 평균 좋아요 (X)', v: avg(1, 'pw', 'likes'), s: count(1) + '개월' },
+    { k: '마토메 평균 좋아요 (X)', v: avg(1, 'pw', 'likes'), s: count(1) + '개월' },
     { k: '예고 평균 좋아요 (인스타)', v: avg(0, 'bh', 'likes'), s: count(0) + '개월' },
-    { k: '마또메 평균 좋아요 (인스타)', v: avg(1, 'bh', 'likes'), s: count(1) + '개월' },
+    { k: '마토메 평균 좋아요 (인스타)', v: avg(1, 'bh', 'likes'), s: count(1) + '개월' },
   ];
   return `<div class="cards">` + cards.map(c =>
     `<div class="kpi"><div class="k">${esc(c.k)}</div><div class="v">${comma(c.v)}</div><div class="s">${esc(c.s)} 평균</div></div>`).join('') + `</div>`;
@@ -177,7 +196,7 @@ function buildYearReportHtml({ title, collectedAt, pairs, brandLabel }) {
     <div class="foot">이 글들은 위 숫자에 빠져 있습니다. 같은 버튼을 다시 누르면 이것만 다시 읽습니다.</div>
     <ul class="fails">${failed.map(f => `<li><b>${esc(f.label)}</b> · ${f.side === 'pw' ? 'X' : '인스타'} — ${esc(f.error || '알 수 없음')}<br><span class="u">${esc(f.url)}</span></li>`).join('')}</ul></section>`;
   const unknownBlock = unknown.length === 0 ? '' : `<section class="card"><h3>ⓘ 월을 못 알아본 줄 ${unknown.length}건</h3>
-    <div class="foot">이름이 "03월 마또메" 모양이 아니면 추이에 넣을 수 없습니다.</div></section>`;
+    <div class="foot">이름이 "03월 마토메" 모양이 아니면 추이에 넣을 수 없습니다.</div></section>`;
 
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title || '1년 반응 추이')}</title><style>
@@ -208,7 +227,8 @@ tr:hover{background:#fdf2f8}
 </style></head><body><div class="wrap">
 <h1>📈 ${esc(title || '1년 반응 추이')}</h1>
 <div class="sub">${esc(brandLabel || '')}${brandLabel ? ' · ' : ''}수집 ${esc(String(collectedAt || '').slice(0, 16).replace('T', ' '))} ·
-  실선 = 신규 예고 · 점선 = 마또메</div>
+  <b>실선 = 신규 예고</b> · 점선 = 마토메 &nbsp;|&nbsp; <b style="color:#1d4ed8">파랑 = X</b> · <b style="color:#be185d">분홍 = Instagram</b><br>
+  <span style="color:#6b7280">※ n월 신규 예고는 n−1월 말에, n월 마토메는 n월 초에 게시된 글입니다.</span></div>
 ${summary(grid)}
 ${METRICS.map(mt => chart(grid, mt)).join('')}
 ${table(grid)}
@@ -221,7 +241,7 @@ function saveYearReport(opts, outputPath) {
   return outputPath;
 }
 
-/** 라벨이 '03월 마또메'처럼 생겼으면 1년 추이용으로 본다. */
+/** 라벨이 '03월 마토메'처럼 생겼으면 1년 추이용으로 본다. */
 function looksLikeYearInput(pairs) {
   const labels = (pairs || []).map(p => String(p.label || ''));
   if (labels.length === 0) return false;

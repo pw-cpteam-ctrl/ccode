@@ -157,7 +157,7 @@ async function main() {
     sideLabels: isYear ? { pw: 'X (트위터)', bh: '인스타그램' } : null,
   }, outPath);
   console.log(`✅ HTML 저장 완료: ${outPath}`);
-  // 줄 이름이 '03월 마또메'처럼 생겼으면 1년 추이로 보고 추이 리포트도 같이 만든다.
+  // 줄 이름이 '03월 마토메'처럼 생겼으면 1년 추이로 보고 추이 리포트도 같이 만든다.
   // 맞대결 화면은 한 쌍의 승패를 보는 자리라, 24쌍이 나열되면 정작 보려던 흐름이 안 보인다.
   let yearPath = null;
   if (isYear) {

@@ -1,7 +1,7 @@
 /**
  * 📅 1년치 월별 링크를 채워 넣을 빈 틀을 만들어준다.
  *
- * 왜 만들었나 — 1~12월 × 2종(예고·마또메) × 2플랫폼(X·인스타) = 48개 링크를 손으로 JSON에
+ * 왜 만들었나 — 1~12월 × 2종(예고·마토메) × 2플랫폼(X·인스타) = 48개 링크를 손으로 JSON에
  * 적으면 쉼표 하나 빠져서 통째로 안 열린다(실제로 그 일이 있었다). 틀을 만들어 주고 빈칸만
  * 채우게 하면 그 사고가 안 난다.
  *
@@ -11,12 +11,12 @@
  * 사용법:
  *   node make-year-input.js 2026                 — 2026년 1~12월 틀
  *   node make-year-input.js 2026 out=올해.json    — 파일 이름 지정
- *   node make-year-input.js 2026 kinds=예고,마또메,이벤트  — 종류를 바꿔서
+ *   node make-year-input.js 2026 kinds=예고,마토메,이벤트  — 종류를 바꿔서
  */
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_KINDS = ['신규 예고', '마또메'];
+const DEFAULT_KINDS = ['신규 예고', '마토메'];
 
 function buildYearInput(year, kinds = DEFAULT_KINDS) {
   const pairs = [];
@@ -29,7 +29,7 @@ function buildYearInput(year, kinds = DEFAULT_KINDS) {
       });
     }
   }
-  return { title: `${year}년 신규 예고 · 마또메 반응 추이`, pairs };
+  return { title: `${year}년 신규 예고 · 마토메 반응 추이`, pairs };
 }
 
 function main() {
