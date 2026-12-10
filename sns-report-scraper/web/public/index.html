@@ -1038,8 +1038,15 @@ function yrRender() {
         else if (d) {
           var k = yrKstMonth(d);
           when = k.y + '-' + String(k.m).padStart(2, '0') + '-' + String(k.day).padStart(2, '0');
-          bad = (k.m !== m || k.y !== year);     // 이 칸이 맞는 달인지
-          if (bad) when += ' ⚠ 다른 달';
+          // 칸마다 기대하는 날이 다르다 — 예고는 전달 말, 마또메는 그 달 초에 올라간다.
+          // 올린 달로 따지면 예고 칸은 전부 "다른 달"이 돼서 경고가 무의미해진다.
+          var tgt = yrTargetOf({ t: d.getTime() });
+          var wantKind = slot.charAt(2) === 'A' ? 0 : 1;
+          bad = (tgt.y !== year || tgt.m !== m || tgt.kind !== wantKind);
+          if (bad) {
+            when += ' ⚠ ' + (tgt.y !== year ? tgt.y + '년' : '')
+              + tgt.m + '월 ' + (tgt.kind === 0 ? '예고' : '마또메') + ' 자리';
+          }
         }
         var got = url ? yrPlatformOf(url) : null;
         if (url && got && got !== want) { when = (want === 'twitter' ? 'X 칸인데 인스타 주소' : '인스타 칸인데 X 주소'); bad = true; }
@@ -1077,16 +1084,16 @@ function yrSwap(m) {
   yrRender();
 }
 
-// 그 달 글들을 예고/마또메 칸에 어떻게 나눌지 한 곳에서 정한다(자동 배치와 다시 정리가
-// 서로 다르게 동작하면 "눌렀더니 또 바뀐다"가 된다).
+// 어느 줄에 들어갈지는 '올린 날'이 아니라 '무슨 달 이야기인가'로 정한다.
 //
-//   · 비슷한 시기(3일 이내)에 올린 글들은 한 종류가 나뉜 것으로 본다 — 마또메를 두 번에
-//     나눠 올리는 달이 있다. 그래서 그런 달만 -1 / -2 로 갈라서 담는다.
-//   · 묶음이 둘이면 늦은 묶음이 예고, 이른 묶음이 마또메.
-//     월초 글이 '그 달 신제품 안내'(마또메), 월말 글이 '다음 달 신제품 안내'(예고)인 것을
-//     실제 캡션으로 확인하고 정한 규칙이다.
-//   · 묶음이 하나뿐이면 날짜로 본다 — 그 달 중순(15일)을 넘겼으면 예고.
-var YR_SPLIT_DAYS = 3;   // 이만큼 안에 올렸으면 '같은 종류를 나눠 올린 것'으로 본다
+//   · n월 마또메(그 달 판매 안내)는 n월 초에 올라간다      → n월 줄
+//   · n월 예고(다음 달 신제품 안내)는 n-1월 말에 올라간다  → 올린 달 + 1 줄
+//
+// 처음엔 올린 달로만 줄을 나눠서, 1/29에 올린 '2월 신제품 안내'가 1월 줄에 들어갔다.
+// 캡션에 "26년 2월 메가하우스 신제품 안내"라고 적혀 있는 것을 읽고도 그렇게 넣었다.
+// 그래서 달마다 한 칸씩 밀린 것처럼 보였다.
+var YR_SPLIT_DAYS = 3;    // 이만큼 안에 올렸으면 '같은 종류를 나눠 올린 것'으로 본다
+var YR_LATE_DAY = 15;     // 이 날 이후에 올렸으면 다음 달 예고로 본다
 
 function yrCluster(list) {
   var sorted = list.slice().sort(function (a, b) { return a.t - b.t; });
@@ -1099,23 +1106,75 @@ function yrCluster(list) {
   return groups;
 }
 
-function yrAssign(list) {
-  var groups = yrCluster(list);
-  var pick = function (g) { return (g || []).slice(0, 2).map(function (x) { return x.u; }); };
-  var extra = [];
-  // 한 묶음에 셋 이상이면 남는 것은 임의로 넣지 않고 알린다.
-  groups.forEach(function (g) { g.slice(2).forEach(function (x) { extra.push(x); }); });
+/**
+ * 글 하나가 '몇 년 몇 월의 무엇'인지 정한다.
+ * @returns {{y:number, m:number, kind:0|1}} kind 0=신규 예고, 1=마또메
+ */
+function yrTargetOf(item) {
+  var k = yrKstMonth(new Date(item.t));
+  if (k.day >= YR_LATE_DAY) {
+    // 월 후반에 올린 글 = 다음 달 예고. 12월 말에 올렸으면 이듬해 1월 예고다.
+    var m = k.m + 1, y = k.y;
+    if (m > 12) { m = 1; y += 1; }
+    return { y: y, m: m, kind: 0 };
+  }
+  return { y: k.y, m: k.m, kind: 1 };   // 월 초에 올린 글 = 그 달 마또메
+}
 
-  if (groups.length >= 2) {
-    // 묶음이 셋 이상인 달은 가운데 것을 임의로 버리지 않고 알린다.
-    groups.slice(1, -1).forEach(function (g) { g.forEach(function (x) { extra.push(x); }); });
-    return { a: pick(groups[groups.length - 1]), b: pick(groups[0]), extra: extra };
+/** 한 칸(같은 해·달·종류·플랫폼)에 들어갈 글들을 ①② 로 나눈다. 셋 이상은 남긴다. */
+function yrSplit(list) {
+  var groups = yrCluster(list);
+  var head = groups[0] || [];
+  var extra = [];
+  groups.slice(1).forEach(function (g) { g.forEach(function (x) { extra.push(x); }); });
+  head.slice(2).forEach(function (x) { extra.push(x); });
+  return { urls: head.slice(0, 2).map(function (x) { return x.u; }), extra: extra };
+}
+
+/**
+ * 글 목록을 받아 표 전체를 다시 놓는다. 자동 배치와 다시 정리가 같은 길을 쓴다 —
+ * 서로 다르게 동작하면 "눌렀더니 또 바뀐다"가 된다.
+ * 줄을 넘나드는 이동이 생기므로(1/29 글은 2월 줄로 간다) 한 줄 안에서만 고치면 안 된다.
+ */
+function yrPlaceAll(items, year) {
+  var cells = {}, skipped = [], outside = 0;
+  items.forEach(function (it) {
+    var tgt = yrTargetOf(it);
+    if (tgt.y !== year) { outside++; return; }     // 올해 표에 자리가 없는 글
+    var key = tgt.m + '|' + tgt.kind + '|' + it.plat;
+    (cells[key] = cells[key] || []).push(it);
+  });
+
+  for (var m = 1; m <= 12; m++) {
+    ['pwA', 'bhA', 'pwB', 'bhB'].forEach(function (sl) { yrSetList(m, sl, []); });
   }
-  if (groups.length === 1) {
-    var day = new Date(groups[0][0].t + 9 * 3600 * 1000).getUTCDate();   // 한국 날짜
-    return day >= 15 ? { a: pick(groups[0]), b: [], extra: extra } : { a: [], b: pick(groups[0]), extra: extra };
+  var placed = 0;
+  Object.keys(cells).forEach(function (key) {
+    var parts = key.split('|');
+    var m = Number(parts[0]), kind = Number(parts[1]), plat = parts[2];
+    // 칸 이름: A=신규 예고, B=마또메 / pw=X, bh=인스타
+    var slot = (plat === 'twitter' ? 'pw' : 'bh') + (kind === 0 ? 'A' : 'B');
+    var got = yrSplit(cells[key]);
+    yrSetList(m, slot, got.urls);
+    placed += got.urls.length;
+    got.extra.forEach(function (x) { skipped.push(x.u); });
+  });
+  yrRender();
+  return { placed: placed, skipped: skipped, outside: outside };
+}
+
+/** 지금 표에 들어있는 글 전부를 목록으로. */
+function yrCurrentItems() {
+  var out = [];
+  for (var m = 1; m <= 12; m++) {
+    ['pwA', 'pwB', 'bhA', 'bhB'].forEach(function (sl) {
+      yrList(m, sl).forEach(function (u) {
+        var d = yrDateOf(u), plat = yrPlatformOf(u);
+        if (d && plat) out.push({ u: u, t: d.getTime(), plat: plat });
+      });
+    });
   }
-  return { a: [], b: [], extra: extra };
+  return out;
 }
 
 function yrAutoFill() {
@@ -1125,56 +1184,36 @@ function yrAutoFill() {
   if (urls.length === 0) { alert('붙여넣은 주소가 없어요. X나 인스타 주소를 넣어주세요.'); return; }
 
   var year = Number(document.getElementById('yrYear').value) || new Date().getFullYear();
-  var placed = 0, skipped = [], otherYear = 0;
-  // 먼저 올린 글이 예고, 나중 글이 마또메라고 보고 넣는다. 한 달에 같은 플랫폼 글이 셋 이상이면
-  // 남는 것은 넣지 않고 알려준다 — 임의로 덮어쓰면 사용자가 눈치채지 못한다.
-  var buckets = {};
-  urls.forEach(function (u) {
+  var bad = [];
+  var fresh = urls.map(function (u) {
     var plat = yrPlatformOf(u), d = yrDateOf(u);
-    if (!plat || !d) { skipped.push(u); return; }
-    var k = yrKstMonth(d);
-    if (k.y !== year) { otherYear++; return; }
-    var key = k.m + '|' + plat;
-    (buckets[key] = buckets[key] || []).push({ u: u, t: d.getTime() });
-  });
-  Object.keys(buckets).forEach(function (key) {
-    var m = Number(key.split('|')[0]), plat = key.split('|')[1];
-    var slots = plat === 'twitter' ? ['pwA', 'pwB'] : ['bhA', 'bhB'];
-    var got = yrAssign(buckets[key]);
-    yrSetList(m, slots[0], got.a); placed += got.a.length;
-    yrSetList(m, slots[1], got.b); placed += got.b.length;
-    // 묶이지 않고 남은 것은 임의로 덮어쓰지 않고 못 넣었다고 알린다.
-    got.extra.forEach(function (x) { skipped.push(x.u); });
-  });
-  yrRender();
-  var msg = placed + '개를 달별로 넣었어요.';
-  if (otherYear) msg += ' ' + otherYear + '개는 ' + year + '년 글이 아니라 건너뛰었어요.';
-  if (skipped.length) msg += ' ' + skipped.length + '개는 자리가 모자라거나 주소를 못 알아봐서 못 넣었어요.';
+    if (!plat || !d) { bad.push(u); return null; }
+    return { u: u, t: d.getTime(), plat: plat };
+  }).filter(Boolean);
+
+  // 이미 넣어둔 것과 합쳐서 통째로 다시 놓는다. 같은 주소는 한 번만.
+  var all = yrCurrentItems().concat(fresh);
+  var seen = {};
+  all = all.filter(function (it) { if (seen[it.u]) return false; seen[it.u] = 1; return true; });
+
+  var r = yrPlaceAll(all, year);
+  var msg = r.placed + '개를 달별로 넣었어요.';
+  if (r.outside) msg += ' ' + r.outside + '개는 ' + year + '년 표에 자리가 없어 건너뛰었어요(다른 해 이야기).';
+  if (bad.length || r.skipped.length) msg += ' ' + (bad.length + r.skipped.length) + '개는 주소를 못 알아봤거나 자리가 모자라 못 넣었어요.';
   document.getElementById('yrSummary').textContent = msg;
-  if (placed > 0) box.value = '';
+  box.value = '';
 }
 
-// 이미 채워 넣은 것을 지우지 않고 자리만 다시 잡는다. 규칙이 거꾸로였던 것을 고친 뒤,
-// 48개를 다시 붙여넣게 만들지 않으려고 둔 버튼이다.
+// 이미 채워 넣은 것을 지우지 않고 자리만 다시 잡는다. 줄을 넘나드는 이동까지 포함한다.
 function yrResort() {
-  var moved = 0;
-  for (var m = 1; m <= 12; m++) {
-    ['twitter', 'instagram'].forEach(function (plat) {
-      var slots = plat === 'twitter' ? ['pwA', 'pwB'] : ['bhA', 'bhB'];
-      var links = slots.reduce(function (acc, sl) { return acc.concat(yrList(m, sl)); }, []);
-      if (links.length === 0) return;
-      var withTime = links.map(function (u) { var d = yrDateOf(u); return { u: u, t: d ? d.getTime() : 0 }; });
-      var before = slots.map(function (sl) { return yrList(m, sl).join(','); }).join('|');
-      var got = yrAssign(withTime);
-      yrSetList(m, slots[0], got.a);
-      yrSetList(m, slots[1], got.b);
-      if (slots.map(function (sl) { return yrList(m, sl).join(','); }).join('|') !== before) moved++;
-    });
-  }
-  yrRender();
-  document.getElementById('yrSummary').textContent = moved > 0
-    ? moved + '곳의 자리를 다시 잡았어요 — 늦게 올린 글이 예고, 먼저 올린 글이 마또메입니다.'
-    : '이미 날짜 순서대로 들어가 있어요.';
+  var year = Number(document.getElementById('yrYear').value) || new Date().getFullYear();
+  var before = JSON.stringify(yrData);
+  var r = yrPlaceAll(yrCurrentItems(), year);
+  var changed = JSON.stringify(yrData) !== before;
+  document.getElementById('yrSummary').textContent = changed
+    ? '자리를 다시 잡았어요 — 월 후반에 올린 글은 다음 달 예고, 월 초에 올린 글은 그 달 마또메입니다.'
+      + (r.outside ? ' ' + r.outside + '개는 ' + year + '년 표에 자리가 없어 빠졌어요.' : '')
+    : '이미 제자리에 들어가 있어요.';
 }
 
 function yrClear() {
