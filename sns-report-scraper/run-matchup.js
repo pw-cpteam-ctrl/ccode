@@ -5,7 +5,11 @@
  * 몇 주 전 글이어도 링크 개수만큼만 걸림. 날짜 입력도 없음(양쪽 게시일이 다른 게 정상).
  *
  * 사용법:
- *   node run-matchup.js input=matchup.json [brand=goodsmile] [show]
+ *   node run-matchup.js input=matchup.json [brand=goodsmile] [show] [refresh]
+ *
+ * 한 번 읽은 글은 기록해두고 다시 돌리면 건너뛴다. 그래서 링크가 많을 때 몇 번에 나눠
+ * 돌려도 되고, 중간에 끊겨도 앞의 것을 다시 읽지 않는다. 숫자를 최신으로 다시 받고 싶으면
+ * 끝에 refresh 를 붙인다.
  *
  * input JSON 형식:
  *   {
@@ -109,17 +113,34 @@ async function main() {
     return slot;
   });
 
+  if (flat.length === 0) {
+    // 빈 틀을 만들어만 두고 링크를 안 채운 채로 돌린 경우. 그냥 두면 빈 리포트가 나와서
+    // "왜 아무것도 안 나오지"로 헤매게 된다.
+    console.error(`❌ ${pairsIn.length}줄 모두 링크가 비어 있습니다 — 아직 주소를 안 넣으신 것 같습니다.`);
+    console.error(`   ${path.basename(inputPath)} 를 열어서 "pw"에 X 주소, "bh"에 인스타 주소를 넣고 다시 돌려주세요.`);
+    process.exit(1);
+  }
+
   const outDir = path.join(brand.paths.htmlDir, 'matchup');
   fs.mkdirSync(outDir, { recursive: true });
 
   console.log(`🔗 게시물 ${flat.length}건 읽는 중… (프로필 스크롤 없이 주소만 직접 여는 방식)`);
   // debugDir: 인용 수처럼 못 읽은 항목이 생기면 그 페이지를 여기에 파일로 남겨서,
   // 다음에 추측이 아니라 실제 구조를 보고 고칠 수 있게 함.
-  const results = await collectPostsByLink({ urls: flat, headless, debugDir: outDir });
+  // 읽은 결과를 한 건씩 적어둔다 — 48개처럼 많을 때 중간에 끊겨도 앞의 것을 버리지 않는다.
+  const cacheFile = path.join(outDir, '_link-cache.json');
+  const refresh = rest.includes('refresh') || rest.includes('again');
+  if (refresh) console.log('🔄 refresh — 이미 읽어둔 것도 전부 다시 읽습니다.');
+  const results = await collectPostsByLink({ urls: flat, headless, debugDir: outDir, cacheFile, refresh });
 
   const okCount = results.filter(r => r.ok).length;
-  console.log(`✅ 읽기 완료: 성공 ${okCount}건 / 실패 ${results.length - okCount}건`);
-  results.filter(r => !r.ok).forEach(r => console.log(`   ❌ ${r.url} — ${r.error}`));
+  const failed = results.filter(r => !r.ok);
+  console.log(`✅ 읽기 완료: 성공 ${okCount}건 / 실패 ${failed.length}건`);
+  failed.forEach(r => console.log(`   ❌ ${r.url} — ${r.error}`));
+  if (failed.length > 0) {
+    // 실패한 것만 다시 읽으면 되므로, 같은 명령을 다시 치면 된다는 것을 알려준다.
+    console.log(`ⓘ 실패한 ${failed.length}건은 같은 명령을 다시 치면 그것만 다시 읽습니다(성공한 건 건너뜀).`);
+  }
 
   const pairs = slots.map(s => ({
     label: s.label,

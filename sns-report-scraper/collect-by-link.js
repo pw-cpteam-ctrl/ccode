@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const { applyStealth, STEALTH_LAUNCH_ARGS, STEALTH_CONTEXT_OPTIONS } = require('./browser-stealth');
+const { loadLinkCache, saveLinkResult, isFresh } = require('./link-cache');
 
 const X_SESSION = './x-session.json';
 const IG_SESSION = './instagram-session.json';
@@ -665,9 +666,13 @@ function readInstagramInPage() {
  * @param {object} opts
  * @param {string[]} opts.urls 게시물 주소 목록
  * @param {boolean} [opts.headless=true] 링크 몇 개만 여는 작업이라 기본은 창 없이
+ * @param {string} [opts.cacheFile] 읽은 결과를 한 건씩 적어둘 파일. 다시 돌리면 이미 읽은
+ *   주소는 건너뛴다 — 중간에 끊겨도 앞의 것을 버리지 않으려는 것.
+ * @param {number} [opts.maxAgeHours=0] 기록이 이보다 오래됐으면 다시 읽는다(0이면 안 따짐)
+ * @param {boolean} [opts.refresh=false] 기록을 무시하고 전부 다시 읽는다
  * @returns {Promise<Array<{url,platform,ok,error?,datetime?,likes?,retweets?,comments?,text?,account?}>>}
  */
-async function collectPostsByLink({ urls, headless = true, xSessionFile = X_SESSION, igSessionFile = IG_SESSION, debugDir = null } = {}) {
+async function collectPostsByLink({ urls, headless = true, xSessionFile = X_SESSION, igSessionFile = IG_SESSION, debugDir = null, cacheFile = null, maxAgeHours = 0, refresh = false } = {}) {
   const targets = (urls || []).map(u => ({ raw: u, ...classifyUrl(u) }));
   const results = targets.map(t => ({
     url: t.ok ? t.url : t.raw,   // 못 알아본 주소는 사람이 넣은 원문 그대로 보여줘야 고칠 수 있음
@@ -677,8 +682,24 @@ async function collectPostsByLink({ urls, headless = true, xSessionFile = X_SESS
     error: t.error || null,
   }));
 
-  const needTwitter = targets.some(t => t.ok && t.platform === 'twitter');
-  const needInstagram = targets.some(t => t.ok && t.platform === 'instagram');
+  // 이미 읽어둔 것은 건너뛴다. 글 하나당 10초쯤 걸리므로, 48개짜리에서 다시 읽지 않는 것만으로
+  // 몇 분이 빠진다. 끊겨서 다시 돌리는 경우가 이 기능의 본래 목적이다.
+  const cache = cacheFile && !refresh ? loadLinkCache(cacheFile) : { entries: {} };
+  let reused = 0;
+  targets.forEach((t, i) => {
+    if (!t.ok) return;
+    const hit = cache.entries[t.url];
+    if (!isFresh(hit, maxAgeHours)) return;
+    Object.assign(results[i], hit.result, { url: t.url, raw: t.raw, fromCache: true });
+    t.done = true;
+    reused += 1;
+  });
+  if (reused > 0) {
+    console.log(`📁 이미 읽어둔 ${reused}건은 건너뜁니다 — 남은 ${targets.filter(t => t.ok && !t.done).length}건만 읽습니다.`);
+  }
+
+  const needTwitter = targets.some(t => t.ok && !t.done && t.platform === 'twitter');
+  const needInstagram = targets.some(t => t.ok && !t.done && t.platform === 'instagram');
   if (!needTwitter && !needInstagram) return results;
 
   const browser = await chromium.launch({ headless, args: STEALTH_LAUNCH_ARGS });
@@ -688,7 +709,7 @@ async function collectPostsByLink({ urls, headless = true, xSessionFile = X_SESS
 
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i];
-      if (!t.ok) continue;
+      if (!t.ok || t.done) continue;
       try {
         let parsed;
         if (t.platform === 'twitter') {
@@ -782,6 +803,8 @@ async function collectPostsByLink({ urls, headless = true, xSessionFile = X_SESS
         results[i].error = `읽기 실패: ${e.message}`;
         console.warn(`[link] ❌ ${t.url} — ${e.message}`);
       }
+      // 한 건 끝날 때마다 바로 적어둔다. 다음 건에서 끊겨도 여기까지는 남는다.
+      saveLinkResult(cacheFile, t.url, results[i]);
     }
   } finally {
     await browser.close();
