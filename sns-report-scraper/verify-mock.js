@@ -1594,10 +1594,10 @@ check('report-archive: 기존 리포트(고정이름+타임스탬프 이름 둘 
     // 예전엔 zoom으로 통째로 줄였는데, X는 줄어든 채로도 제 폭을 다시 잡고 인스타는 처음 잰
     // 폭으로 고정돼버려서 인스타만 훨씬 작게 나왔다. 둘을 같은 최대 폭으로 묶는 규칙이 있어야 한다.
     assert.strictEqual(/zoom\s*:/.test(html), false, '화면 축소로 줄이면 인스타만 작아지므로 쓰면 안 됨');
-    assert.ok(html.includes('.embed-shrink blockquote{width:100%;max-width:540px'), 'X·인스타 공통 최대 폭');
-    assert.ok(html.includes('iframe.instagram-media{width:100%!important;max-width:540px!important'),
+    assert.ok(html.includes('.embed-shrink blockquote{width:100%;max-width:360px'), 'X·인스타 공통 최대 폭');
+    assert.ok(html.includes('iframe.instagram-media{width:100%!important;max-width:360px!important'),
       '인스타는 blockquote가 iframe으로 바뀌므로 iframe에도 같은 폭을 박아둬야 함');
-    assert.ok(html.includes('.embed-shrink .twitter-tweet{max-width:540px!important}'), 'X도 같은 폭');
+    assert.ok(html.includes('.embed-shrink .twitter-tweet{max-width:360px!important}'), 'X도 같은 폭');
   });
 
   check('맞대결 리포트: 전체 스크린샷 버튼 — 여백 제외 + 파일명은 ASCII (한글이면 확장자까지 날아감)', () => {

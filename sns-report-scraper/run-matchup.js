@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const { collectPostsByLink } = require('./collect-by-link');
 const { saveMatchupReport } = require('./matchup-report');
+const { saveYearReport, looksLikeYearInput } = require('./year-report');
 const { archiveAndGetPath, revealAndCopyPath, revealMessage } = require('./report-archive');
 const { prepareBrand, parseBrandArg } = require('./brand-config');
 
@@ -149,9 +150,23 @@ async function main() {
   }));
 
   const outPath = archiveAndGetPath(outDir, 'matchup', 'html');
-  saveMatchupReport({ title, brandLabel: brand.label, collectedAt: new Date().toISOString(), pairs }, outPath);
+  // 1년 추이는 양쪽이 같은 계정의 X와 인스타다 — '당사/경쟁사'로 적으면 경쟁사 자료로 오해한다.
+  const isYear = looksLikeYearInput(pairs);
+  saveMatchupReport({
+    title, brandLabel: brand.label, collectedAt: new Date().toISOString(), pairs,
+    sideLabels: isYear ? { pw: 'X (트위터)', bh: '인스타그램' } : null,
+  }, outPath);
   console.log(`✅ HTML 저장 완료: ${outPath}`);
-  const reveal = revealMessage(revealAndCopyPath(outPath));
+  // 줄 이름이 '03월 마또메'처럼 생겼으면 1년 추이로 보고 추이 리포트도 같이 만든다.
+  // 맞대결 화면은 한 쌍의 승패를 보는 자리라, 24쌍이 나열되면 정작 보려던 흐름이 안 보인다.
+  let yearPath = null;
+  if (isYear) {
+    yearPath = archiveAndGetPath(outDir, 'year-trend', 'html');
+    saveYearReport({ title, brandLabel: brand.label, collectedAt: new Date().toISOString(), pairs }, yearPath);
+    console.log(`📈 1년 추이 리포트도 만들었습니다: ${yearPath}`);
+  }
+
+  const reveal = revealMessage(revealAndCopyPath(yearPath || outPath));
   if (reveal) console.log(reveal);
 
   // 다음에 링크를 몇 개 더 붙여서 다시 볼 수 있게 입력을 그대로 남겨둠 — 리포트만 보면

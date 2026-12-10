@@ -1,0 +1,232 @@
+/**
+ * 📈 1년 반응 추이 리포트 — 달마다 올린 글(예고·마또메)의 반응이 어떻게 달라졌는지.
+ *
+ * 왜 맞대결 리포트로는 안 되나 — 맞대결은 '당사 글 하나 vs 경쟁사 글 하나'를 나란히 놓는
+ * 화면이다. 여기서는 양쪽이 당사·경쟁사가 아니라 **같은 계정의 X와 인스타**이고, 보고 싶은
+ * 것도 한 쌍의 승패가 아니라 1년치 흐름이다. 24쌍이 그냥 나열되니 추이가 안 보였다.
+ *
+ * 입력은 이미 읽어둔 결과를 그대로 쓴다(다시 수집하지 않는다).
+ */
+const fs = require('fs');
+const path = require('path');
+
+const KINDS = ['신규 예고', '마또메'];
+const SERIES = [
+  { key: 'pw-0', label: '예고 · X', color: '#1d4ed8', kind: 0, side: 'pw' },
+  { key: 'bh-0', label: '예고 · 인스타', color: '#be185d', kind: 0, side: 'bh' },
+  { key: 'pw-1', label: '마또메 · X', color: '#60a5fa', kind: 1, side: 'pw', dash: true },
+  { key: 'bh-1', label: '마또메 · 인스타', color: '#f9a8d4', kind: 1, side: 'bh', dash: true },
+];
+const METRICS = [
+  { key: 'likes', label: '좋아요', icon: '❤️' },
+  { key: 'comments', label: '댓글', icon: '💬' },
+  { key: 'retweets', label: '리트윗', icon: '🔁', xOnly: true },
+];
+
+function esc(t) {
+  return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+/** '1,227' 같은 글자도 숫자로. 못 읽은 값은 0이 아니라 null — 0으로 치면 '안 올린 달'과 섞인다. */
+function num(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(String(v).replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+const comma = n => (n === null || n === undefined ? '-' : Number(n).toLocaleString('ko-KR'));
+
+/**
+ * 쌍 목록을 '월 × 종류' 격자로 바꾼다. 라벨이 '03월 마또메-2'처럼 생겼다는 것을 이용한다.
+ * 나눠 올린 달(-1·-2)은 같은 칸에 합산한다 — 한 종류를 두 번에 나눠 올린 것이므로
+ * 그 달의 반응은 둘을 더한 것이 맞다.
+ */
+function buildGrid(pairs) {
+  const grid = {};   // grid[month][kind] = { pw: {likes..}, bh: {...}, posts: [] }
+  const unknown = [];
+  (pairs || []).forEach(p => {
+    const m = /^(\d{1,2})월\s*(.+?)(?:-\d+)?$/.exec(String(p.label || '').trim());
+    if (!m) { unknown.push(p); return; }
+    const month = Number(m[1]);
+    const kind = KINDS.indexOf(m[2].trim());
+    if (!(month >= 1 && month <= 12) || kind < 0) { unknown.push(p); return; }
+    grid[month] = grid[month] || {};
+    const cell = grid[month][kind] = grid[month][kind] || { pw: {}, bh: {}, posts: [] };
+    ['pw', 'bh'].forEach(side => {
+      const r = p[side];
+      if (!r || !r.ok) return;
+      METRICS.forEach(mt => {
+        const v = num(r[mt.key]);
+        if (v === null) return;
+        cell[side][mt.key] = (cell[side][mt.key] || 0) + v;
+      });
+      cell.posts.push({ side, url: r.url, label: p.label });
+    });
+  });
+  return { grid, unknown };
+}
+
+function valueAt(grid, month, kind, side, metric) {
+  const cell = ((grid[month] || {})[kind] || {})[side];
+  return cell && cell[metric] !== undefined ? cell[metric] : null;
+}
+
+/** 월별 꺾은선 하나. 달마다 값이 없는 구간은 선을 잇지 않는다(없는 달을 0으로 떨어뜨리지 않음). */
+function linePath(values, min, max, w, h) {
+  const span = (max - min) || 1;
+  const x = i => (i / 11) * w;
+  const y = v => h - ((v - min) / span) * h;
+  let d = '', pen = false;
+  values.forEach((v, i) => {
+    if (v === null) { pen = false; return; }
+    d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1) + ' ';
+    pen = true;
+  });
+  return d.trim();
+}
+
+function chart(grid, metric) {
+  const series = SERIES.filter(s => !(metric.xOnly && s.side === 'bh'));
+  const data = series.map(s => ({
+    ...s,
+    values: Array.from({ length: 12 }, (_, i) => valueAt(grid, i + 1, s.kind, s.side, metric.key)),
+  }));
+  const all = data.flatMap(s => s.values).filter(v => v !== null);
+  if (all.length === 0) return '';
+  const max = Math.max(...all), min = 0;
+  const W = 720, H = 180;
+
+  const grids = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const y = H - f * H;
+    return `<line x1="0" y1="${y.toFixed(1)}" x2="${W}" y2="${y.toFixed(1)}" stroke="#eef0f4" stroke-width="1"/>`
+      + `<text x="-6" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#9099a6">${comma(Math.round(min + f * (max - min)))}</text>`;
+  }).join('');
+  const months = Array.from({ length: 12 }, (_, i) =>
+    `<text x="${((i / 11) * W).toFixed(1)}" y="${H + 14}" text-anchor="middle" font-size="9" fill="#9099a6">${i + 1}</text>`).join('');
+  const lines = data.map(s => {
+    const d = linePath(s.values, min, max, W, H);
+    if (!d) return '';
+    const dots = s.values.map((v, i) => v === null ? ''
+      : `<circle cx="${((i / 11) * W).toFixed(1)}" cy="${(H - ((v - min) / ((max - min) || 1)) * H).toFixed(1)}" r="2.6" fill="${s.color}"><title>${i + 1}월 ${s.label} ${comma(v)}</title></circle>`).join('');
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${s.dash ? ' stroke-dasharray="4 3"' : ''}/>${dots}`;
+  }).join('');
+  const legend = data.filter(s => s.values.some(v => v !== null)).map(s =>
+    `<span class="lg"><i style="background:${s.color}${s.dash ? ';opacity:.75' : ''}"></i>${esc(s.label)}</span>`).join('');
+
+  return `<section class="card">
+    <h3>${metric.icon} 월별 ${esc(metric.label)}${metric.xOnly ? ' <span class="sub2">(X만 해당)</span>' : ''}</h3>
+    <div class="legend">${legend}</div>
+    <div class="chart-wrap"><svg viewBox="-42 -8 ${W + 60} ${H + 34}" preserveAspectRatio="none" class="chart">
+      ${grids}${months}${lines}
+    </svg></div>
+  </section>`;
+}
+
+/** 전체 수치 표 — 그래프로 본 뒤 정확한 숫자를 확인하는 자리. */
+function table(grid) {
+  const head = `<tr><th rowspan="2">월</th>`
+    + KINDS.map(k => `<th colspan="3">${esc(k)}</th>`).join('')
+    + `</tr><tr>` + KINDS.map(() => `<th>X 좋아요</th><th>X 리트윗</th><th>인스타 좋아요</th>`).join('') + `</tr>`;
+  const rows = Array.from({ length: 12 }, (_, i) => {
+    const m = i + 1;
+    const cells = [0, 1].map(kind => [
+      valueAt(grid, m, kind, 'pw', 'likes'),
+      valueAt(grid, m, kind, 'pw', 'retweets'),
+      valueAt(grid, m, kind, 'bh', 'likes'),
+    ].map(v => `<td>${comma(v)}</td>`).join('')).join('');
+    const empty = !grid[m];
+    return `<tr${empty ? ' class="empty-row"' : ''}><td class="mo">${m}월</td>${cells}</tr>`;
+  }).join('');
+  return `<section class="card"><h3>📋 전체 수치</h3>
+    <div class="table-wrap"><table>${head}${rows}</table></div>
+    <div class="foot">※ 한 종류를 두 번에 나눠 올린 달(-1·-2)은 두 글을 더한 값입니다.
+    ※ "-"는 그 달에 글이 없거나 숫자를 못 읽은 것입니다 — 0이 아닙니다.</div>
+  </section>`;
+}
+
+/** 한 해 전체를 한 줄로 요약. 표를 읽기 전에 결론이 보이게. */
+function summary(grid) {
+  const sum = (kind, side, metric) => {
+    let t = null;
+    for (let m = 1; m <= 12; m++) {
+      const v = valueAt(grid, m, kind, side, metric);
+      if (v !== null) t = (t || 0) + v;
+    }
+    return t;
+  };
+  const count = kind => Array.from({ length: 12 }, (_, i) => grid[i + 1] && grid[i + 1][kind]).filter(Boolean).length;
+  const avg = (kind, side, metric) => {
+    const t = sum(kind, side, metric), c = count(kind);
+    return t === null || c === 0 ? null : Math.round(t / c);
+  };
+  const cards = [
+    { k: '예고 평균 좋아요 (X)', v: avg(0, 'pw', 'likes'), s: count(0) + '개월' },
+    { k: '마또메 평균 좋아요 (X)', v: avg(1, 'pw', 'likes'), s: count(1) + '개월' },
+    { k: '예고 평균 좋아요 (인스타)', v: avg(0, 'bh', 'likes'), s: count(0) + '개월' },
+    { k: '마또메 평균 좋아요 (인스타)', v: avg(1, 'bh', 'likes'), s: count(1) + '개월' },
+  ];
+  return `<div class="cards">` + cards.map(c =>
+    `<div class="kpi"><div class="k">${esc(c.k)}</div><div class="v">${comma(c.v)}</div><div class="s">${esc(c.s)} 평균</div></div>`).join('') + `</div>`;
+}
+
+function buildYearReportHtml({ title, collectedAt, pairs, brandLabel }) {
+  const { grid, unknown } = buildGrid(pairs);
+  const failed = (pairs || []).flatMap(p => ['pw', 'bh']
+    .filter(side => p[side] && !p[side].ok)
+    .map(side => ({ label: p.label, side, url: p[side].url, error: p[side].error })));
+
+  const failBlock = failed.length === 0 ? '' : `<section class="card"><h3>⚠️ 못 읽은 글 ${failed.length}건</h3>
+    <div class="foot">이 글들은 위 숫자에 빠져 있습니다. 같은 버튼을 다시 누르면 이것만 다시 읽습니다.</div>
+    <ul class="fails">${failed.map(f => `<li><b>${esc(f.label)}</b> · ${f.side === 'pw' ? 'X' : '인스타'} — ${esc(f.error || '알 수 없음')}<br><span class="u">${esc(f.url)}</span></li>`).join('')}</ul></section>`;
+  const unknownBlock = unknown.length === 0 ? '' : `<section class="card"><h3>ⓘ 월을 못 알아본 줄 ${unknown.length}건</h3>
+    <div class="foot">이름이 "03월 마또메" 모양이 아니면 추이에 넣을 수 없습니다.</div></section>`;
+
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title || '1년 반응 추이')}</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:'Malgun Gothic',system-ui,sans-serif;background:#f4f6f9;color:#111827}
+.wrap{max-width:900px;margin:0 auto;padding:26px 18px 40px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:#4b5563;font-size:13px;margin-bottom:20px}
+.card{background:#fff;border:1px solid #e6e9ef;border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(16,24,40,.07)}
+.card h3{font-size:14px;margin:0 0 10px;color:#be185d}
+.sub2{color:#8b91a1;font-weight:400;font-size:11px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#4b5563;margin-bottom:8px}
+.lg{display:flex;align-items:center;gap:5px}.lg i{width:12px;height:3px;border-radius:2px;display:inline-block}
+.chart-wrap{overflow-x:auto}.chart{width:100%;height:210px;min-width:560px}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid #e6e9ef;border-radius:12px;padding:13px 16px;flex:1 1 180px;box-shadow:0 1px 3px rgba(16,24,40,.07)}
+.kpi .k{font-size:11px;color:#4b5563}.kpi .v{font-size:21px;font-weight:700;color:#be185d;margin-top:2px}
+.kpi .s{font-size:10px;color:#8b91a1;margin-top:2px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+th{background:#be185d;color:#fff;font-size:11px;padding:7px 8px}
+td{padding:7px 8px;border-bottom:1px solid #eef1f5;text-align:right;font-variant-numeric:tabular-nums}
+td.mo{text-align:left;font-weight:700}
+tr.empty-row td{color:#c9ced8}
+tr:hover{background:#fdf2f8}
+.foot{margin-top:10px;font-size:11px;color:#6b7280;line-height:1.7}
+.fails{margin:8px 0 0;padding-left:18px;font-size:11px;color:#6b7280;line-height:1.8}
+.fails .u{color:#9099a6;font-size:10px;word-break:break-all}
+</style></head><body><div class="wrap">
+<h1>📈 ${esc(title || '1년 반응 추이')}</h1>
+<div class="sub">${esc(brandLabel || '')}${brandLabel ? ' · ' : ''}수집 ${esc(String(collectedAt || '').slice(0, 16).replace('T', ' '))} ·
+  실선 = 신규 예고 · 점선 = 마또메</div>
+${summary(grid)}
+${METRICS.map(mt => chart(grid, mt)).join('')}
+${table(grid)}
+${failBlock}${unknownBlock}
+</div></body></html>`;
+}
+
+function saveYearReport(opts, outputPath) {
+  fs.writeFileSync(outputPath, buildYearReportHtml(opts));
+  return outputPath;
+}
+
+/** 라벨이 '03월 마또메'처럼 생겼으면 1년 추이용으로 본다. */
+function looksLikeYearInput(pairs) {
+  const labels = (pairs || []).map(p => String(p.label || ''));
+  if (labels.length === 0) return false;
+  const hit = labels.filter(l => /^\d{1,2}월\s/.test(l)).length;
+  return hit >= Math.max(2, Math.floor(labels.length * 0.6));
+}
+
+module.exports = { buildYearReportHtml, saveYearReport, looksLikeYearInput, buildGrid };

@@ -261,8 +261,8 @@ function renderSummary(pairs, collectedAt) {
     .map(m => m.label).join(' + ');
   const missingNote = acc => {
     const parts = [];
-    if (acc.pwMissing) parts.push(`당사 ${acc.pwMissing}건`);
-    if (acc.bhMissing) parts.push(`경쟁사 ${acc.bhMissing}건`);
+    if (acc.pwMissing) parts.push(`${shortOf(SIDE.pw)} ${acc.pwMissing}건`);
+    if (acc.bhMissing) parts.push(`${shortOf(SIDE.bh)} ${acc.bhMissing}건`);
     return parts.length ? `못 읽어서 합계에서 빠짐 — ${parts.join(' · ')}` : '';
   };
 
@@ -314,7 +314,7 @@ function renderPair(pair, index, collectedAt) {
     const b = perDay(bhRaw, bhDays);
     if (a === null && b === null) return '';
     const f = v => (v === null ? '-' : v.toFixed(1));
-    return `하루 평균 — 당사 ${f(a)} · 경쟁사 ${f(b)}`;
+    return `하루 평균 — ${shortOf(SIDE.pw)} ${f(a)} · ${shortOf(SIDE.bh)} ${f(b)}`;
   };
 
   // 한 리포트에 X 한 쌍, 인스타 한 쌍을 같이 넣는 게 흔해서(같은 이벤트를 양쪽에 올림)
@@ -338,8 +338,8 @@ function renderPair(pair, index, collectedAt) {
       </div>
     </div>
     <div class="sides">
-      ${sideHead('당사 (PW)', 'pw', pw, collectedAt)}
-      ${sideHead('경쟁사 (BH)', 'bh', bh, collectedAt)}
+      ${sideHead(SIDE.pw, 'pw', pw, collectedAt)}
+      ${sideHead(SIDE.bh, 'bh', bh, collectedAt)}
     </div>
     <div class="metric-cols">
       ${METRICS.filter(m => metricApplies(m.key, metricPlatform) && hasAnyValue(m.key, [pw, bh])).map(m => {
@@ -352,8 +352,8 @@ function renderPair(pair, index, collectedAt) {
       }).join('\n      ')}
     </div>
     <div class="embeds">
-      <div class="embed-col"><h4 class="pw">당사 (PW)</h4>${bodyPreview(pw, '당사')}<div class="embed-shrink">${embedBlock(pw)}</div></div>
-      <div class="embed-col"><h4 class="bh">경쟁사 (BH)</h4>${bodyPreview(bh, '경쟁사')}<div class="embed-shrink">${embedBlock(bh)}</div></div>
+      <div class="embed-col"><h4 class="pw">${escapeHtml(SIDE.pw)}</h4>${bodyPreview(pw, shortOf(SIDE.pw))}<div class="embed-shrink">${embedBlock(pw)}</div></div>
+      <div class="embed-col"><h4 class="bh">${escapeHtml(SIDE.bh)}</h4>${bodyPreview(bh, shortOf(SIDE.bh))}<div class="embed-shrink">${embedBlock(bh)}</div></div>
     </div>
   </section>`;
 }
@@ -365,7 +365,16 @@ function renderPair(pair, index, collectedAt) {
  * @param {string} opts.collectedAt 수집 시각 ISO — 경과일 계산 기준
  * @param {Array<{label?:string, pw:object|null, bh:object|null}>} opts.pairs
  */
-function buildMatchupReportHtml({ title, brandLabel = '', collectedAt, pairs }) {
+// 양쪽 칸의 이름. 기본은 당사/경쟁사지만, 같은 계정의 X와 인스타를 나란히 놓는 리포트에서는
+// 바뀐다. 아래 도움 함수들이 여럿 쓰므로 한 곳에 두고 리포트를 만들 때 정한다.
+const DEFAULT_SIDE = { pw: '당사 (PW)', bh: '경쟁사 (BH)' };
+let SIDE = DEFAULT_SIDE;
+const shortOf = full => String(full).replace(/\s*\(.*\)\s*$/, '');
+
+function buildMatchupReportHtml({ title, brandLabel = '', collectedAt, pairs, sideLabels = null }) {
+  // 양쪽이 늘 '당사 vs 경쟁사'인 것은 아니다. 1년 추이처럼 같은 계정의 X와 인스타를 나란히
+  // 놓는 경우엔 그 이름이 거짓이 되고, 보는 사람이 경쟁사 자료로 오해한다.
+  SIDE = sideLabels || DEFAULT_SIDE;
   const heading = `⚔️ ${brandLabel ? brandLabel + ' ' : ''}게시글 맞대결`;
   const needTwitter = pairs.some(p => [p.pw, p.bh].some(x => x && x.platform === 'twitter'));
   const needInstagram = pairs.some(p => [p.pw, p.bh].some(x => x && x.platform === 'instagram'));
@@ -418,10 +427,12 @@ h1{font-size:22px;margin:0 0 6px}
    (인스타만 훨씬 작게 나옴). 크기를 재는 방식이 서로 달라서 생긴 차이라, 줄이는 방식을 걷어내고
    둘 다 같은 최대 폭으로 묶는다. 인스타 스크립트가 blockquote를 iframe으로 바꿔치기한 뒤에도
    유지되도록 iframe까지 같이 지정한다(인스타가 제 인라인 폭을 박아넣기 때문에 !important 필요). */
-.embed-shrink{max-width:540px}
-.embed-shrink blockquote{width:100%;max-width:540px;min-width:0}
-.embed-shrink iframe.instagram-media{width:100%!important;max-width:540px!important;min-width:0!important;margin:0!important}
-.embed-shrink .twitter-tweet{max-width:540px!important}
+/* 임베드가 화면을 너무 많이 먹어서 2/3로 줄임(540 → 360). 양쪽 폭은 계속 같게 맞춘다 —
+   X 위젯은 렌더 뒤 iframe을 새로 만들기 때문에 그것까지 같이 걸어야 한쪽만 커지지 않는다. */
+.embed-shrink{max-width:360px}
+.embed-shrink blockquote{width:100%;max-width:360px;min-width:0}
+.embed-shrink iframe.instagram-media{width:100%!important;max-width:360px!important;min-width:0!important;margin:0!important}
+.embed-shrink .twitter-tweet{max-width:360px!important}
 .sides{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
 .side{border:1px solid #e3e8f0;border-radius:10px;padding:10px 12px}
 .side h4{margin:0 0 6px;font-size:13px}
@@ -452,7 +463,7 @@ table.metrics td{padding:8px 6px;border-top:1px solid #eef1f6}
 <div class="page-head">
   <div>
     <h1>${escapeHtml(heading)}</h1>
-    <div class="sub">${escapeHtml(title || '')} · 수집: ${escapeHtml(kstText(collectedAt))} (KST) · <b>PW=자사, BH=경쟁사</b></div>
+    <div class="sub">${escapeHtml(title || '')} · 수집: ${escapeHtml(kstText(collectedAt))} (KST) · <b>${escapeHtml(SIDE === DEFAULT_SIDE ? 'PW=자사, BH=경쟁사' : `왼쪽=${shortOf(SIDE.pw)}, 오른쪽=${shortOf(SIDE.bh)}`)}</b></div>
   </div>
   <button class="cap-btn" onclick="captureAll()">📷 전체 스크린샷</button>
 </div>
