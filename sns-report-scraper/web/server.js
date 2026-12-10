@@ -293,6 +293,30 @@ app.post('/api/matchup', (req, res) => {
   }
 });
 
+// ── 지난번에 보낸 링크 목록 돌려주기 ──
+// 화면에 넣어둔 링크는 브라우저에만 저장되는데, 자리를 다시 잡다가 날아가는 사고가 있었다.
+// 수집을 한 번이라도 돌렸으면 그때 보낸 목록이 파일로 남아 있으니 그걸로 되살린다.
+app.get('/api/last-input', (req, res) => {
+  let brandKey;
+  try {
+    brandKey = resolveBrandKey(req.query.brand);
+  } catch (e) {
+    return badRequest(res, e.message);
+  }
+  const dir = path.join(REPORTS_DIR, brandKey, 'matchup');
+  // _last-input.json은 수집이 끝까지 간 것, _pending-input.json은 보낸 것 — 끝난 쪽을 먼저 본다.
+  for (const name of ['_last-input.json', '_pending-input.json']) {
+    const f = path.join(dir, name);
+    if (!fs.existsSync(f)) continue;
+    try {
+      const data = JSON.parse(fs.readFileSync(f, 'utf-8'));
+      const stat = fs.statSync(f);
+      return res.json({ ok: true, from: name, savedAt: stat.mtime.toISOString(), title: data.title || '', pairs: data.pairs || [] });
+    } catch (e) { /* 깨진 파일이면 다음 것을 본다 */ }
+  }
+  res.json({ ok: false, error: '지난번에 보낸 링크 목록이 없습니다(아직 수집을 돌린 적이 없는 것 같습니다).' });
+});
+
 // ── 재고만 찍기 (naver-stock-snapshot.js) ──
 // SNS 수집은 몇 분씩 걸리고 로그인 세션도 필요한데, 재고 스냅샷은 공개 페이지라 세션 없이
 // 수십 초면 끝남. 추이 그래프는 같은 상품이 2개 시점 이상 관측돼야 나오므로, SNS 수집과
