@@ -147,8 +147,16 @@ function chart(grid, metric) {
  */
 function embeds(grid) {
   const isIG = p => /instagram\.com/i.test(String(p.url || '')) || p.side === 'bh';
+  // 같은 글이 두 칸에 들어가면 그 달 숫자가 이중으로 더해진다(실제로 9·10월에 있었다).
+  // 주소 뒤의 물음표 이후는 추적용 꼬리표라 떼고 비교한다.
+  const bare = u => String(u || '').split('?')[0];
+  const seen = {};
+  for (let m = 1; m <= 12; m++) KINDS.forEach((_, k) => {
+    const c = (grid[m] || {})[k];
+    if (c) c.posts.forEach(p => { if (p.url) seen[bare(p.url)] = (seen[bare(p.url)] || 0) + 1; });
+  });
   const months = [];
-  let hasX = false, hasIG = false;
+  let hasX = false, hasIG = false, dupTotal = 0;
   for (let m = 1; m <= 12; m++) {
     const cols = [];
     KINDS.forEach((kindName, kind) => {
@@ -161,18 +169,24 @@ function embeds(grid) {
         const quote = ig
           ? `<blockquote class="instagram-media" data-instgrm-permalink="${esc(p.url)}" data-instgrm-version="14"><a href="${esc(p.url)}">${esc(p.url)}</a></blockquote>`
           : `<blockquote class="twitter-tweet" data-dnt="true"><a href="${esc(p.url)}">${esc(p.url)}</a></blockquote>`;
-        cols.push(`<div class="ecol"><div class="ehd"><b class="${ig ? 'ig' : 'x'}">${ig ? 'Instagram' : 'X'}</b> ${esc(kindName)}</div>`
+        const dup = seen[bare(p.url)] > 1;
+        if (dup) dupTotal++;
+        cols.push(`<div class="ecol"><div class="ehd"><b class="${ig ? 'ig' : 'x'}">${ig ? 'Instagram' : 'X'}</b> ${esc(kindName)}`
+          + (dup ? ' <span class="edup">⚠ 다른 칸과 같은 글</span>' : '') + `</div>`
           + `<div class="ebox">${quote}</div>`
           + `<a class="elink" href="${esc(p.url)}" target="_blank" rel="noopener">원문 열기 ↗</a></div>`);
       });
     });
     if (cols.length === 0) continue;
-    months.push(`<details class="emon"><summary>${m}월 <span class="sub2">게시물 ${cols.length}건</span></summary>`
+    const dupN = (cols.join('').match(/edup/g) || []).length;
+    months.push(`<details class="emon"><summary>${m}월 <span class="sub2">게시물 ${cols.length}건</span>`
+      + (dupN ? ` <span class="edup">⚠ 중복 ${dupN}건</span>` : '') + `</summary>`
       + `<div class="embeds">${cols.join('')}</div></details>`);
   }
   if (months.length === 0) return { html: '', hasX: false, hasIG: false };
   const html = `<section class="card">
     <h3>🔗 게시물 보기 <span class="sub2">(달을 누르면 그 달 글이 펼쳐집니다)</span></h3>
+    ${dupTotal ? `<p class="edupnote">⚠ 같은 글이 두 칸에 들어간 곳이 ${dupTotal}건 있습니다 — 그 달 숫자가 이중으로 더해졌으니 주소를 확인해 주세요.</p>` : ''}
     <div class="ebar"><button type="button" onclick="eAll(true)">모두 펼치기</button>
       <button type="button" onclick="eAll(false)">모두 접기</button></div>
     ${months.join('')}
@@ -277,10 +291,12 @@ details.emon>summary::-webkit-details-marker{display:none}
 details.emon>summary::before{content:'▸';color:#be185d;font-size:11px}
 details.emon[open]>summary::before{content:'▾'}
 details.emon>summary:hover{color:#be185d}
-.embeds{display:grid;grid-template-columns:30% 30%;gap:18px;padding:6px 0 18px}
+.embeds{display:grid;grid-template-columns:30% 30%;gap:18px;padding:6px 0 18px;align-items:start}
 .ecol{min-width:0}
-.ehd{font-size:11px;color:#6b7280;margin-bottom:6px}
-.ehd b{color:#fff;border-radius:4px;padding:2px 6px;font-size:10px;margin-right:4px}
+.ehd{font-size:11px;color:#6b7280;margin-bottom:6px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.edup{background:#fbe5e2;color:#b3261e;border-radius:5px;padding:2px 7px;font-size:10.5px;font-weight:700}
+.edupnote{background:#fbe5e2;border-left:3px solid #b3261e;border-radius:0 8px 8px 0;padding:10px 14px;margin:0 0 12px;font-size:12px;color:#8c1d18;line-height:1.7}
+.ehd b{color:#fff;border-radius:4px;padding:2px 6px;font-size:10px}
 .ehd b.x{background:#1d4ed8}.ehd b.ig{background:#be185d}
 /* 임베드가 뜨기 전에는 주소가 그대로 보이는데, 주소가 길어 칸 밖으로 비어져 나갔다. */
 .ebox{max-width:100%;overflow:hidden}
