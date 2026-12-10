@@ -483,12 +483,13 @@ details.more .in{font-size:12px;color:var(--sub);line-height:1.7;margin-top:8px}
           <textarea class="yr-paste" id="yrPaste" placeholder="X·인스타 주소를 몇 개든 붙여넣으세요. 줄바꿈이든 띄어쓰기든 상관없습니다.&#10;예) https://x.com/... https://www.instagram.com/p/..."></textarea>
           <div class="actbar" style="margin-top:8px">
             <button class="secondary" onclick="yrAutoFill()">📥 달별로 자동 배치</button>
+            <button class="secondary" onclick="yrResort()" title="이미 넣어둔 링크를 지우지 않고 날짜 순서대로 자리만 다시 잡습니다.">🔀 날짜 순서로 다시 정리</button>
             <button class="ghost" onclick="yrClear()">전부 비우기</button>
             <span class="summary" id="yrSummary">아직 넣은 링크가 없습니다.</span>
           </div>
 
           <div class="step" style="margin-top:16px">② 들어간 자리를 확인하세요
-            <span class="muted" style="font-weight:400">— 칸 아래 날짜가 글을 올린 날입니다. 자리가 바뀌었으면 ↔ 로 맞바꾸거나 직접 옮기세요.</span>
+            <span class="muted" style="font-weight:400">— 칸 아래 날짜가 글을 올린 날입니다. <b>늦게 올린 글이 예고(다음 달 안내), 먼저 올린 글이 마또메(그 달 안내)</b>로 들어갑니다. 어긋난 달은 ↔ 로 맞바꾸세요.</span>
           </div>
           <div style="overflow-x:auto">
             <table class="yr-table">
@@ -1024,13 +1025,33 @@ function yrRender() {
 }
 function yrEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-// 예고와 마또메는 주소만 봐서는 구분할 수 없다. 자동 배치는 '먼저 올린 쪽이 예고'로 놓는데,
-// 그게 반대인 달이 있을 수 있어서 한 번에 맞바꾸는 버튼을 둔다.
+// 예고와 마또메는 주소만 봐서는 구분할 수 없다. 그래서 올린 순서로 가린다 —
+// 실제 글을 확인해보니 월초 글이 '그 달 신제품 안내'(마또메), 월말 글이 '다음 달 신제품
+// 안내'(신규 예고)였다. 즉 늦게 올린 쪽이 예고다.
+// (처음엔 반대로 깔았다가 열두 달이 통째로 뒤집혔다. 추측하지 말고 캡션을 읽어서 바로잡았다.)
+// 그래도 어긋나는 달이 있을 수 있어서 한 번에 맞바꾸는 버튼을 남겨둔다.
 function yrSwap(m) {
   var d = yrData[m] || {};
   var t = d.pwA; d.pwA = d.pwB; d.pwB = t;
   var t2 = d.bhA; d.bhA = d.bhB; d.bhB = t2;
   yrData[m] = d; yrSave(); yrRender();
+}
+
+// 그 달 글들을 예고/마또메 칸에 어떻게 나눌지 한 곳에서 정한다(자동 배치와 다시 정리가
+// 서로 다르게 동작하면 "눌렀더니 또 바뀐다"가 된다).
+//   · 두 개면 늦게 올린 쪽이 예고, 먼저 올린 쪽이 마또메.
+//   · 하나뿐이면 늦고 이름이 없으므로 날짜로 본다 — 그 달 중순(15일)을 넘겼으면 예고.
+// 월초 글이 '그 달 신제품 안내'(마또메), 월말 글이 '다음 달 신제품 안내'(예고)인 것을
+// 실제 캡션으로 확인하고 정한 규칙이다.
+function yrAssign(list) {
+  var sorted = list.slice().sort(function (a, b) { return a.t - b.t; });
+  if (sorted.length >= 2) return { a: sorted[sorted.length - 1].u, b: sorted[0].u, extra: sorted.slice(1, -1) };
+  if (sorted.length === 1) {
+    var d = new Date(sorted[0].t);
+    var day = new Date(d.getTime() + 9 * 3600 * 1000).getUTCDate();   // 한국 날짜
+    return day >= 15 ? { a: sorted[0].u, b: '', extra: [] } : { a: '', b: sorted[0].u, extra: [] };
+  }
+  return { a: '', b: '', extra: [] };
 }
 
 function yrAutoFill() {
@@ -1054,12 +1075,12 @@ function yrAutoFill() {
   });
   Object.keys(buckets).forEach(function (key) {
     var m = Number(key.split('|')[0]), plat = key.split('|')[1];
-    var list = buckets[key].sort(function (a, b) { return a.t - b.t; });
     var slots = plat === 'twitter' ? ['pwA', 'pwB'] : ['bhA', 'bhB'];
-    for (var i = 0; i < list.length; i++) {
-      if (i < slots.length) { yrSet(m, slots[i], list[i].u); placed++; }
-      else skipped.push(list[i].u);
-    }
+    var got = yrAssign(buckets[key]);
+    if (got.a) { yrSet(m, slots[0], got.a); placed++; }
+    if (got.b) { yrSet(m, slots[1], got.b); placed++; }
+    // 한 달에 같은 곳 글이 셋 이상이면 임의로 덮어쓰지 않고 못 넣었다고 알린다.
+    got.extra.forEach(function (x) { skipped.push(x.u); });
   });
   yrRender();
   var msg = placed + '개를 달별로 넣었어요.';
@@ -1067,6 +1088,29 @@ function yrAutoFill() {
   if (skipped.length) msg += ' ' + skipped.length + '개는 자리가 모자라거나 주소를 못 알아봐서 못 넣었어요.';
   document.getElementById('yrSummary').textContent = msg;
   if (placed > 0) box.value = '';
+}
+
+// 이미 채워 넣은 것을 지우지 않고 자리만 다시 잡는다. 규칙이 거꾸로였던 것을 고친 뒤,
+// 48개를 다시 붙여넣게 만들지 않으려고 둔 버튼이다.
+function yrResort() {
+  var moved = 0;
+  for (var m = 1; m <= 12; m++) {
+    ['twitter', 'instagram'].forEach(function (plat) {
+      var slots = plat === 'twitter' ? ['pwA', 'pwB'] : ['bhA', 'bhB'];
+      var links = slots.map(function (sl) { return yrCell(m, sl); }).filter(Boolean);
+      if (links.length === 0) return;
+      var withTime = links.map(function (u) { var d = yrDateOf(u); return { u: u, t: d ? d.getTime() : 0 }; });
+      var before = slots.map(function (sl) { return yrCell(m, sl); }).join('|');
+      var got = yrAssign(withTime);
+      yrSet(m, slots[0], got.a);
+      yrSet(m, slots[1], got.b);
+      if (slots.map(function (sl) { return yrCell(m, sl); }).join('|') !== before) moved++;
+    });
+  }
+  yrRender();
+  document.getElementById('yrSummary').textContent = moved > 0
+    ? moved + '곳의 자리를 다시 잡았어요 — 늦게 올린 글이 예고, 먼저 올린 글이 마또메입니다.'
+    : '이미 날짜 순서대로 들어가 있어요.';
 }
 
 function yrClear() {
