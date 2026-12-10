@@ -139,6 +139,47 @@ function chart(grid, metric) {
   </section>`;
 }
 
+/**
+ * 달마다 실제 글을 펼쳐 보는 자리 — 숫자만 보고는 "왜 그 달이 튀었나"를 알 수 없다.
+ *
+ * 처음부터 펼쳐두지 않는 이유: 48개를 한꺼번에 띄우면 X·인스타 쪽에 48번 요청이 나가
+ * 문서가 열리는 데만 한참 걸린다. 접어두고, 펼칠 때 그 달만 그린다.
+ */
+function embeds(grid) {
+  const isIG = p => /instagram\.com/i.test(String(p.url || '')) || p.side === 'bh';
+  const months = [];
+  let hasX = false, hasIG = false;
+  for (let m = 1; m <= 12; m++) {
+    const cols = [];
+    KINDS.forEach((kindName, kind) => {
+      const cell = (grid[m] || {})[kind];
+      if (!cell) return;
+      cell.posts.forEach(p => {
+        if (!p.url) return;
+        const ig = isIG(p);
+        ig ? (hasIG = true) : (hasX = true);
+        const quote = ig
+          ? `<blockquote class="instagram-media" data-instgrm-permalink="${esc(p.url)}" data-instgrm-version="14"><a href="${esc(p.url)}">${esc(p.url)}</a></blockquote>`
+          : `<blockquote class="twitter-tweet" data-dnt="true"><a href="${esc(p.url)}">${esc(p.url)}</a></blockquote>`;
+        cols.push(`<div class="ecol"><div class="ehd"><b class="${ig ? 'ig' : 'x'}">${ig ? 'Instagram' : 'X'}</b> ${esc(kindName)}</div>`
+          + `<div class="ebox">${quote}</div>`
+          + `<a class="elink" href="${esc(p.url)}" target="_blank" rel="noopener">원문 열기 ↗</a></div>`);
+      });
+    });
+    if (cols.length === 0) continue;
+    months.push(`<details class="emon"><summary>${m}월 <span class="sub2">게시물 ${cols.length}건</span></summary>`
+      + `<div class="embeds">${cols.join('')}</div></details>`);
+  }
+  if (months.length === 0) return { html: '', hasX: false, hasIG: false };
+  const html = `<section class="card">
+    <h3>🔗 게시물 보기 <span class="sub2">(달을 누르면 그 달 글이 펼쳐집니다)</span></h3>
+    <div class="ebar"><button type="button" onclick="eAll(true)">모두 펼치기</button>
+      <button type="button" onclick="eAll(false)">모두 접기</button></div>
+    ${months.join('')}
+  </section>`;
+  return { html, hasX, hasIG };
+}
+
 /** 전체 수치 표 — 그래프로 본 뒤 정확한 숫자를 확인하는 자리. */
 function table(grid) {
   const head = `<tr><th rowspan="2">월</th>`
@@ -195,6 +236,7 @@ function buildYearReportHtml({ title, collectedAt, pairs, brandLabel }) {
   const failBlock = failed.length === 0 ? '' : `<section class="card"><h3>⚠️ 못 읽은 글 ${failed.length}건</h3>
     <div class="foot">이 글들은 위 숫자에 빠져 있습니다. 같은 버튼을 다시 누르면 이것만 다시 읽습니다.</div>
     <ul class="fails">${failed.map(f => `<li><b>${esc(f.label)}</b> · ${f.side === 'pw' ? 'X' : '인스타'} — ${esc(f.error || '알 수 없음')}<br><span class="u">${esc(f.url)}</span></li>`).join('')}</ul></section>`;
+  const emb = embeds(grid);
   const unknownBlock = unknown.length === 0 ? '' : `<section class="card"><h3>ⓘ 월을 못 알아본 줄 ${unknown.length}건</h3>
     <div class="foot">이름이 "03월 마토메" 모양이 아니면 추이에 넣을 수 없습니다.</div></section>`;
 
@@ -224,6 +266,31 @@ tr:hover{background:#fdf2f8}
 .foot{margin-top:10px;font-size:11px;color:#6b7280;line-height:1.7}
 .fails{margin:8px 0 0;padding-left:18px;font-size:11px;color:#6b7280;line-height:1.8}
 .fails .u{color:#9099a6;font-size:10px;word-break:break-all}
+/* 게시물 펼쳐보기 — 열 하나가 문서 폭의 30%(둘이면 60%), 나머지는 여백으로 둔다.
+   임베드는 원래 폭이 제멋대로여서, 바깥 상자로 폭을 잡고 안쪽을 100%로 눌러 맞춘다. */
+.ebar{display:flex;gap:8px;margin:0 0 12px}
+.ebar button{font:inherit;font-size:11.5px;padding:6px 13px;border:1px solid #e6e9ef;background:#fff;color:#4b5563;border-radius:7px;cursor:pointer}
+.ebar button:hover{background:#fdf2f8;border-color:#f3c6da;color:#be185d}
+details.emon{border-top:1px solid #eef1f5}
+details.emon>summary{cursor:pointer;padding:11px 2px;font-size:13px;font-weight:700;color:#111827;list-style:none;display:flex;align-items:center;gap:8px}
+details.emon>summary::-webkit-details-marker{display:none}
+details.emon>summary::before{content:'▸';color:#be185d;font-size:11px}
+details.emon[open]>summary::before{content:'▾'}
+details.emon>summary:hover{color:#be185d}
+.embeds{display:grid;grid-template-columns:30% 30%;gap:18px;padding:6px 0 18px}
+.ecol{min-width:0}
+.ehd{font-size:11px;color:#6b7280;margin-bottom:6px}
+.ehd b{color:#fff;border-radius:4px;padding:2px 6px;font-size:10px;margin-right:4px}
+.ehd b.x{background:#1d4ed8}.ehd b.ig{background:#be185d}
+/* 임베드가 뜨기 전에는 주소가 그대로 보이는데, 주소가 길어 칸 밖으로 비어져 나갔다. */
+.ebox{max-width:100%;overflow:hidden}
+.ebox blockquote a{word-break:break-all;font-size:11px}
+.ebox blockquote{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
+.ebox iframe{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
+.elink{display:inline-block;margin-top:6px;font-size:11px;color:#be185d;text-decoration:none}
+.elink:hover{text-decoration:underline}
+/* 좁은 화면에서는 30% 두 칸이 글자도 안 들어갈 만큼 좁아지므로 한 칸씩 쌓는다. */
+@media (max-width:760px){.embeds{grid-template-columns:1fr}}
 </style></head><body><div class="wrap">
 <h1>📈 ${esc(title || '1년 반응 추이')}</h1>
 <div class="sub">${esc(brandLabel || '')}${brandLabel ? ' · ' : ''}수집 ${esc(String(collectedAt || '').slice(0, 16).replace('T', ' '))} ·
@@ -233,7 +300,27 @@ ${summary(grid)}
 ${METRICS.map(mt => chart(grid, mt)).join('')}
 ${table(grid)}
 ${failBlock}${unknownBlock}
-</div></body></html>`;
+${emb.html}
+</div>
+<script>
+// 접힌 채로 두면 X·인스타 위젯이 자기 자리를 못 잡는다 — 펼치는 순간 그 달만 그린다.
+function eDraw(el) {
+  if (el.dataset.drawn) return;
+  el.dataset.drawn = '1';
+  try { if (window.twttr && twttr.widgets) twttr.widgets.load(el); } catch (e) {}
+  try { if (window.instgrm && instgrm.Embeds) instgrm.Embeds.process(); } catch (e) {}
+}
+function eAll(open) {
+  var list = document.querySelectorAll('details.emon');
+  for (var i = 0; i < list.length; i++) { list[i].open = open; if (open) eDraw(list[i]); }
+}
+document.addEventListener('toggle', function (ev) {
+  if (ev.target.classList && ev.target.classList.contains('emon') && ev.target.open) eDraw(ev.target);
+}, true);
+</script>
+${emb.hasX ? '<script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>' : ''}
+${emb.hasIG ? '<script async src="https://www.instagram.com/embed.js"></script>' : ''}
+</body></html>`;
 }
 
 function saveYearReport(opts, outputPath) {
