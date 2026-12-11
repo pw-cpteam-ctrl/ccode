@@ -181,6 +181,7 @@ button.danger{background:var(--ui-warn);color:#fff;}
 /* 작품명 확인이 남은 상품은 목록에서도 바로 보이게 — 선택된 줄(파란 배경)에서도 묻히지
    않도록 배경색을 따로 지정한다(위 .md-row.sel 규칙에 덮이지 않게 뒤에 둠). */
 .stat-pill.need-work,.md-row.sel .stat-pill.need-work{background:var(--ui-warn);color:#fff;font-weight:800;}
+.title-warn{margin-top:4px;font-size:11px;line-height:1.5;color:var(--ui-warn);font-weight:700;}
 .dayhead .dayprog .dp-need{color:var(--ui-warn);font-weight:800;}
 .md-row.sel .stat-pill.on{background:rgba(255,255,255,.9);color:var(--ui-ok);}
 .md-row .md-del{color:var(--ui-sub);font-weight:800;padding:0;line-height:1;}
@@ -781,6 +782,19 @@ function saveGradSettings() {
 }
 const BRAND_LABELS = { bushiroad: '부시로드', megahouse: '메가하우스', goodsmile: '굿스마일' };
 const DEFAULT_BRAND = 'goodsmile';
+
+/* 흰 제목 칸 안전장치 —
+   자동으로 채워지는 제목이 "한글이 하나도 없다" 또는 "일본어(히라가나/가타카나/한자)가
+   남아 있다"면 번역이 덜 된 것이므로 자동 입력을 멈추고 사람이 확인하게 한다.
+   (영어만 있는 것도 한국어 표지로는 미완성이라 확인 대상으로 본다.) */
+const RE_HANGUL = /[가-힣]/;
+const RE_JA_CJK = /[぀-ゟ゠-ヿ一-鿿㐀-䶿]/;
+function titleNeedsCheck(s) {
+  const t = String(s || '').trim();
+  if (!t) return false;
+  if (RE_JA_CJK.test(t)) return true;
+  return !RE_HANGUL.test(t);
+}
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -2017,7 +2031,10 @@ function imageStageHtml(p) {
           <div class="cl">흰 텍스트 (중앙정렬 · 대표 슬라이드에만 표시)</div>
           <div class="txtrow">
             <div><label class="flabel" style="font-size:11px;color:var(--ui-sub);">제목 (큰 글자)</label>
-              <textarea id="textTitleInput" rows="2">${escapeHtml(p.textTitle || '')}</textarea></div>
+              <textarea id="textTitleInput" rows="2">${escapeHtml(p.textTitle || '')}</textarea>
+              ${p.textTitleNeedsCheck && !(p.textTitle || '').trim()
+                ? `<div class="title-warn">⚠ 한국어 제목이 아직 없어서 자동으로 넣지 않았어요${p.textTitleRaw ? ` — 원고의 제목: <b>${escapeHtml(p.textTitleRaw)}</b>` : ''}. 직접 적어주세요.</div>`
+                : ''}</div>
             <div><label class="flabel" style="font-size:11px;color:var(--ui-sub);">글자크기 <span style="font-weight:400;">(공통)</span><b class="sval" id="titleFontSizeVal"></b></label>
               <input type="range" id="titleFontSizeRange" min="24" max="60" value="${GLOBAL_GRAD.titleFontSize}"/></div>
           </div>
@@ -2088,7 +2105,12 @@ function wireImageStage(p) {
   wireGradRange(p, 'gradIntensity', 'intensity', '%');
   wireGradRange(p, 'gradCompress', 'compress', '%');
   const tt = $('#textTitleInput'), ts = $('#textSubInput');
-  if (tt) tt.addEventListener('input', () => { p.textTitle = tt.value; drawComposer(p); drawAllThumbs(p); saveProductsSoon(); });
+  if (tt) tt.addEventListener('input', () => {
+    p.textTitle = tt.value;
+    // 사람이 직접 적었으면 ⚠ 표시를 거둔다(목록 배지도 같이 사라지게 다시 그림).
+    if (p.textTitleNeedsCheck && tt.value.trim()) { p.textTitleNeedsCheck = false; p.textTitleRaw = ''; renderList(); }
+    drawComposer(p); drawAllThumbs(p); saveProductsSoon();
+  });
   if (ts) ts.addEventListener('input', () => {
     p.textSub = ts.value;
     // 사람이 직접 입력한 순간부터는 제품 라인 자동 채움이 이 값을 못 덮어쓰게 잠근다.
@@ -3123,7 +3145,9 @@ function productStatus(p) {
   // 작품명 원문은 있는데 한국 정식 표기가 아직 확정 안 된 상태 — 팀원 요청으로 눈에 확
   // 띄게 표시해야 하므로, 상세 화면뿐 아니라 목록·상단 진행 표시에서도 쓸 수 있게 여기서 계산.
   const needsWork = !!((p.work || p.workJa || '').trim()) && !((p.workKo || '').trim());
-  return { hasDraft, hasImage, hasReview, needsWork, done: hasDraft && hasImage };
+  // 흰 제목 칸이 번역이 덜 된 상태로 비어 있는 경우도 같은 방식으로 눈에 띄게 표시.
+  const needsTitle = !!p.textTitleNeedsCheck && !((p.textTitle || '').trim());
+  return { hasDraft, hasImage, hasReview, needsWork, needsTitle, done: hasDraft && hasImage };
 }
 function renderList() {
   const box = $('#mdList');
@@ -3147,6 +3171,7 @@ function renderList() {
         <span class="stat-pill${st.hasImage ? ' on' : ''}">이미지${st.hasImage ? ' ✓' : ''}</span>
         <span class="stat-pill${st.hasReview ? ' on' : ''}">검수${st.hasReview ? ' ✓' : ''}</span>
         ${st.needsWork ? '<span class="stat-pill need-work">⚠ 작품명 확인</span>' : ''}
+        ${st.needsTitle ? '<span class="stat-pill need-work">⚠ 제목 확인</span>' : ''}
       </div></span>
       ${thumbSrc ? `<span class="md-thumb-wrap"><img class="md-thumb" src="${thumbSrc}" alt=""/></span>` : ''}
       <span class="md-side">
@@ -3491,7 +3516,19 @@ function wireDetail(p) {
 function applyReviewedTextToImageLabels(p) {
   const text = p.reviewedText || p.finalText || p.result || '';
   const titleMatch = text.match(/【([^】]+)】/);
-  if (titleMatch) p.textTitle = titleMatch[1].trim();
+  if (titleMatch) {
+    const cand = titleMatch[1].trim();
+    if (titleNeedsCheck(cand)) {
+      // 한글이 하나도 없거나 일본어가 남아 있는 제목은 그대로 넣으면 그 상태로 이미지가
+      // 만들어져 버린다. 조용히 넣지 않고 ⚠ 표시만 남겨서 사람이 보고 채우게 둔다.
+      p.textTitleNeedsCheck = true;
+      p.textTitleRaw = cand;
+    } else {
+      p.textTitle = cand;
+      p.textTitleNeedsCheck = false;
+      p.textTitleRaw = '';
+    }
+  }
   // 부제는 원고의 『작품명』이 아니라 상품정보에서 제품 라인을 직접 매칭한다 —
   // 『작품명』은 실제 게시될 원고 본문 그 자체라 캐러셀용으로 바꿔치기하면 안 됨.
   autoFillProductLineSub(p);
