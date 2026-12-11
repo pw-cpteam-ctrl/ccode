@@ -345,8 +345,12 @@ function buildProductComparison(ownPosts, competitorPosts, fields, textField, di
 
     const titleHint = (group.find(e => e.side === 'own') || {}).title || (group.find(e => e.side === 'competitor') || {}).title;
     const lineHint = group.map(e => e.line).find(Boolean) || null;
+    // 한 묶음 안에 라인명이 잡힌 글과 안 잡힌 글이 섞여 있으면, 라인이 다른 상품끼리
+    // 묶였을 가능성을 배제하지 못한 채 통과한 것이다(pairScore가 그 경우를 막지 않는다).
+    // 매칭을 되돌리는 대신 표에 "확인 필요"만 달아, 틀렸을 때 조용히 넘어가지 않게 한다.
+    const lineMixed = group.some(e => e.line) && group.some(e => !e.line);
     group.forEach(e => matchedPosts.add(e.post));
-    products.push(buildProductEntry(ownInGroup, competitorInGroup, fields, displayFields, titleHint, lineHint));
+    products.push(buildProductEntry(ownInGroup, competitorInGroup, fields, displayFields, titleHint, lineHint, false, lineMixed));
   });
   // 표시 지표(보통 리트윗/좋아요) 합산 큰 상품 먼저 — 임팩트 큰 것부터 보이게
   const impact = p => displayFields.reduce((sum, f) => sum + p.own[`total_${f}`] + p.competitor[`total_${f}`], 0);
@@ -362,7 +366,7 @@ function buildProductComparison(ownPosts, competitorPosts, fields, textField, di
 
 // 게시물 묶음(자동 매칭이든 수동 지정이든) 하나로 "상품별 비교" 행 하나를 만듦.
 // buildProductComparison(자동 매칭)과 applyManualMatches(수동 매칭)가 공통으로 사용.
-function buildProductEntry(ownPosts, competitorPosts, fields, displayFields, titleHint, lineHint, isManual = false) {
+function buildProductEntry(ownPosts, competitorPosts, fields, displayFields, titleHint, lineHint, isManual = false, lineMixed = false) {
   const ownSummary = summarizeAccount({ platform: null, account: 'PW', posts: ownPosts, fields });
   const competitorSummary = summarizeAccount({ platform: null, account: 'BH', posts: competitorPosts, fields });
   const { ip, line } = splitIpAndLine(titleHint, lineHint);
@@ -431,14 +435,18 @@ function buildProductEntry(ownPosts, competitorPosts, fields, displayFields, tit
     lowVolume: verdict !== '지표 없음' && volume < LOW_VOLUME,
     volume,
   };
-  const needsReview = !isManual && (ownPosts.length + competitorPosts.length) >= PRODUCT_GROUP_REVIEW_THRESHOLD;
+  const tooManyPosts = (ownPosts.length + competitorPosts.length) >= PRODUCT_GROUP_REVIEW_THRESHOLD;
+  const needsReview = !isManual && (tooManyPosts || lineMixed);
+  const reviewReason = !needsReview ? null
+    : tooManyPosts ? '게시물이 많이 묶여서 서로 다른 상품이 잘못 묶였을 수 있음'
+    : '한쪽 글에만 상품 라인명이 적혀 있어서 라인이 다른 상품일 가능성을 확인하지 못함';
 
   return {
     ip, line,
     own: ownSummary, competitor: competitorSummary,
     ownPosts, competitorPosts,
     pwTime: formatKstTime(pwTime), bhTime: formatKstTime(bhTime), timeDiffMinutes, timeDiffSignedMinutes, timeDiffSignedSeconds,
-    diffText, verdict, verdictBasis, needsReview,
+    diffText, verdict, verdictBasis, needsReview, reviewReason,
   };
 }
 

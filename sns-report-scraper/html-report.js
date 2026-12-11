@@ -26,11 +26,11 @@ function verdictNote(basis) {
   return bits.length ? `<div class="verdict-note">${escapeHtml(bits.join(' · '))}</div>` : '';
 }
 
-function verdictBadge(verdict, needsReview) {
+function verdictBadge(verdict, needsReview, reviewReason) {
   // '지표 없음'(양쪽 다 0)은 우열 판단이 아니라 데이터가 없는 상태라 회색 중립 배지로 구분
   const cls = { 우세: 'ok', 경합: 'mid', 약세: 'low', '지표 없음': 'none' }[verdict] || 'mid';
   const reviewBadge = needsReview
-    ? ` <span class="badge review" title="게시물이 많이 묶여서 서로 다른 상품이 잘못 묶였을 수 있음 — 한 번 확인해보세요">⚠️ 확인 필요</span>`
+    ? ` <span class="badge review" title="${escapeHtml(reviewReason || '서로 다른 상품이 잘못 묶였을 수 있음')} — 한 번 확인해보세요">⚠️ 확인 필요</span>`
     : '';
   return `<span class="badge ${cls}">${escapeHtml(verdict)}</span>${reviewBadge}`;
 }
@@ -298,7 +298,7 @@ function renderPlatformSection(platformKey, data, stockComparison, stockMode = '
       `<td>${escapeHtml(p.line || '-')}</td>`,
       ...displayFields.map(f => `<td class="metric">${metricBar(p.own[`total_${f}`], p.competitor[`total_${f}`], p.diffText[f])}</td>`),
       `<td class="metric">${timeCell(p.pwTime, p.bhTime, p.timeDiffSignedMinutes, p.timeDiffSignedSeconds)}</td>`,
-      `<td>${verdictBadge(p.verdict, p.needsReview)}${verdictNote(p.verdictBasis)}</td>`,
+      `<td>${verdictBadge(p.verdict, p.needsReview, p.reviewReason)}${verdictNote(p.verdictBasis)}</td>`,
       `<td><button class="toggle-btn" onclick="toggleEmbeds('${embedRowId}','${platformKey}',this)">▶ 보기</button></td>`,
       ...(hasStock ? [
         salesBar(pwStockAssignment.get(p) || null, bhStockAssignment.get(p) || null, stockMode),
