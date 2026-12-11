@@ -282,6 +282,11 @@ function renderPlatformSection(platformKey, data, stockComparison, stockMode = '
     '⏰ 시각', '결과', '게시물',
     ...(hasStock ? ['📦 매출 (PW vs BH)'] : [])];
 
+  // 표는 '표시 지표 합(PW+BH)' 내림차순으로 정렬돼 있다(aggregate.js). 그런데 그 값이
+  // 화면 어디에도 없어서, 나중에 손으로 합친 행을 어디에 끼워야 할지 계산할 수 없었다.
+  // 행마다 적어두면 브라우저가 제자리를 찾아 넣을 수 있다.
+  const rowImpact = p => displayFields.reduce((sum, f) =>
+    sum + (Number(p.own[`total_${f}`]) || 0) + (Number(p.competitor[`total_${f}`]) || 0), 0);
   const rows = products.map((p, i) => {
     const rank = i + 1;
     const rankCell = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
@@ -328,7 +333,7 @@ function renderPlatformSection(platformKey, data, stockComparison, stockMode = '
       ...[...p.ownPosts, ...p.competitorPosts].flatMap(post => extractKeywords(post[stockTextField] || '')),
     ].join(' ').replace(/\s+/g, ' ').toLowerCase();
 
-    return `<tr class="${verdictRowClass}" data-search="${escapeHtml(searchSource)}">${cells}</tr>${embedRow}`;
+    return `<tr class="${verdictRowClass}" data-impact="${rowImpact(p)}" data-search="${escapeHtml(searchSource)}">${cells}</tr>${embedRow}`;
   }).join('');
 
   // 번호(PW #1, BH #1...)를 붙여둠 — 수동 매칭 지시할 때 "PW 3번 BH 1번 매칭해줘"처럼
@@ -539,6 +544,10 @@ details.unmatched summary{cursor:pointer;color:#6b7280;font-size:13px}
 .combine-row label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#374151}
 .combine-row input{border:1px solid #d0d5e0;border-radius:8px;padding:6px 8px;font-size:12px;min-width:200px}
 tr.manual-match-row{background:#eef4ff}
+.save-box{margin:18px 0;padding:14px 16px;border:1px solid #d0d7de;border-radius:10px;background:#f8fafc}
+.save-box h3{margin:0 0 6px;font-size:14px}
+.save-box p{margin:0 0 10px;font-size:12px;line-height:1.6;color:#475569}
+.save-warn{color:#b45309}
 .add-btn{border:1px solid #d0d5e0;background:#fff;color:#2f9e44;font-size:11px;padding:3px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;flex:none}
 .add-btn:hover{background:#ebfbee}
 .add-btn.primary{color:#fff;background:#3b5bdb;border-color:#3b5bdb;padding:6px 14px;font-size:12px}
@@ -618,6 +627,12 @@ ${sections}
 ※ ⏰ 칸: 파란 선(중앙)이 PW 게시 시각 기준선. 밑의 숫자는 PW 기준 시간차 — <b>파란 +분</b>은 PW가 먼저, <b>빨간 -분</b>은 BH가 먼저 올렸다는 뜻. 스케일은 10분 고정 — 이보다 큰 차이는 점이 커짐(실제 시:분은 마우스 올리면 보임).${showStock ? '<span class="stock-note"><br>※ 📦 재고는 맨 위 <b>[📦 재고 비교]</b> 탭에 따로 담겨 있습니다. 상품별로 SNS 표와 나란히 보고 싶으면 맨 위 <b>"표 안에 📦 재고 칸 같이 보기"</b>를 켜면 표 우측 끝(가로 스크롤)에 칸이 생깁니다.<br>※ 📦 매출 칸: 상품명으로 네이버 재고 데이터와 근사 매칭한 결과를 PW:BH 점유율(%)로만 표시합니다 — 판매 개수·재고 수량은 대외비라 이 파일에 포함하지 않았습니다(정확한 개수는 공유하지 않는 엑셀에서 확인). "-"는 이름이 비슷한 재고 상품을 못 찾은 경우입니다. 마우스를 올리면 실제로 매칭된 상품명이 보이니 매칭이 맞는지 확인해보세요.</span>' : ''}
 </div>
 ${showStock ? renderStockRatioSectionHtml(stockComparison) : ''}
+<div class="save-box">
+  <h3>📄 지금 화면 그대로 저장</h3>
+  <p>합치기·추가·삭제한 지금 상태 그대로 새 HTML 파일로 내려받습니다. 받은 파일을 열면 지금 보이는 표가 그대로 나옵니다 — 원본 파일은 건드리지 않습니다.<br>
+  <span class="save-warn">※ 아래 「게시물 보기」로 펼쳐지는 X·인스타 카드는 저장되지 않습니다. 그 카드들은 파일 안에 내용이 들어 있는 게 아니라 열 때마다 X·인스타에서 받아오는 것이라, 저장한 파일에서도 인터넷에 연결돼 있어야 보입니다.</span></p>
+  <div class="manual-add-row"><button class="add-btn primary" onclick="saveSnapshot()">이 상태로 HTML 저장</button></div>
+</div>
 <div class="export-box" id="export-box" style="display:none">
   <h3>💾 표에 추가한 게시물 저장</h3>
   <p>아래 내용을 통째로 복사해서 <code>manual-posts.json</code> 파일에 붙여넣으면, 다음에 리포트를 다시 만들 때도(재수집 없이 <code>rebuild-report.js</code>만 돌려도) 계속 반영됩니다. 이 리포트 파일을 다시 열면 지금 추가한 내용은 초기화됩니다 — 저장하지 않으면 이 화면에서만 보인 미리보기일 뿐입니다.</p>
@@ -628,7 +643,7 @@ ${showStock ? renderStockRatioSectionHtml(stockComparison) : ''}
 </div>
 <div class="export-box" id="export-box-matches" style="display:none">
   <h3>🔗 합친 상품(PW+BH 짝) 저장</h3>
-  <p>아래 내용을 통째로 복사해서 <code>manual-matches.json</code> 파일에 붙여넣으면, 다음에 <code>rebuild-report.js</code>를 다시 돌려도 이 PW+BH 짝이 그대로 한 상품으로 유지됩니다(자동 매칭보다 우선 적용). 이미 <code>manual-matches.json</code>에 다른 내용이 있다면 통째로 덮어쓰지 말고 <code>twitter</code>/<code>instagram</code> 배열 안에 이어붙여주세요. 이 리포트 파일을 다시 열면 지금 합친 내용은 초기화됩니다.</p>
+  <p>아래 내용을 통째로 복사해서 <code>manual-matches.json</code> 파일에 붙여넣으면, 다음에 <code>rebuild-report.js</code>를 다시 돌려도 이 PW+BH 짝이 그대로 한 상품으로 유지됩니다(자동 매칭보다 우선 적용). 이미 <code>manual-matches.json</code>에 다른 내용이 있다면 통째로 덮어쓰지 말고 <code>twitter</code>/<code>instagram</code> 배열 안에 이어붙여주세요. 이 리포트 파일(원본)을 다시 열면 지금 합친 내용은 초기화되니, 바로 쓸 파일이 필요하면 위의 <b>「이 상태로 HTML 저장」</b>을 쓰세요.</p>
   <textarea id="export-matches-textarea" readonly onclick="this.select()"></textarea>
   <div class="manual-add-row" style="margin-top:8px">
     <button class="add-btn primary" onclick="copyExportMatches()">복사</button>
@@ -726,7 +741,7 @@ function removeManualPost(btn) {
   if (!tbody.querySelector('tr')) {
     var cols = parseInt(tbody.dataset.cols, 10);
     tbody.innerHTML = '<tr><td colspan="' + cols + '" class="empty">매칭된 상품 없음</td></tr>';
-  }
+  } else renumberRanks(tbody);
   refreshExportBox();
 }
 function copyExport() {
@@ -795,7 +810,8 @@ function addManualPost(platform, side, post) {
   tr.innerHTML = cells.join('');
   var emptyRow = tbody.querySelector('td.empty');
   if (emptyRow) emptyRow.closest('tr').remove();
-  tbody.insertBefore(tr, tbody.firstChild);
+  // 한쪽만 있는 행은 PW+BH 합을 낼 수 없어 순위를 매길 수 없다 — 맨 위에 둔다.
+  insertRowByImpact(tbody, tr, null);
 }
 
 function promoteUnmatched(btn, platform, side) {
@@ -1003,7 +1019,8 @@ function combineSelected(platform) {
   tr.innerHTML = cells.join('');
   var emptyRow = tbody.querySelector('td.empty');
   if (emptyRow) emptyRow.closest('tr').remove();
-  tbody.insertBefore(tr, tbody.firstChild);
+  // PW·BH 양쪽 합이 곧 정렬 기준이므로, 표의 순서에 맞는 자리에 그대로 들어간다.
+  insertRowByImpact(tbody, tr, pwTotalAll + bhTotalAll);
 
   pickedLis.forEach(function (li) { li.remove(); });
   document.getElementById('combine-label-' + platform).value = '';
@@ -1029,8 +1046,61 @@ function removeManualMatch(btn) {
   if (!tbody.querySelector('tr')) {
     var cols = parseInt(tbody.dataset.cols, 10);
     tbody.innerHTML = '<tr><td colspan="' + cols + '" class="empty">매칭된 상품 없음</td></tr>';
-  }
+  } else renumberRanks(tbody);
   refreshMatchExportBox();
+}
+
+/**
+ * 새 행을 '표시 지표 합' 순서에 맞는 자리에 넣는다. 지금까지는 무조건 맨 위에 꽂아서,
+ * 반응이 거의 없는 상품이 1등 자리에 앉아 순위표를 못 믿게 만들었다.
+ * 합계를 모르는 행(한쪽만 있는 수동 추가)은 비교할 수가 없으니 맨 위에 둔다.
+ */
+function insertRowByImpact(tbody, tr, impact) {
+  if (impact === null || impact === undefined || !isFinite(impact)) {
+    tbody.insertBefore(tr, tbody.firstChild);
+  } else {
+    tr.dataset.impact = String(impact);
+    var rows = tbody.querySelectorAll('tr'), placed = false;
+    for (var i = 0; i < rows.length; i++) {
+      var v = rows[i].dataset.impact;
+      if (v === undefined || v === '') continue;      // 끼워 넣을 수 없는 행은 건너뛴다
+      if (Number(v) < impact) { tbody.insertBefore(tr, rows[i]); placed = true; break; }
+    }
+    if (!placed) tbody.appendChild(tr);
+  }
+  renumberRanks(tbody);
+}
+
+/** 순위 칸을 위에서부터 다시 매긴다 — 행이 들어오거나 빠질 때마다 부른다. */
+function renumberRanks(tbody) {
+  var n = 0;
+  var rows = tbody.querySelectorAll('tr');
+  for (var i = 0; i < rows.length; i++) {
+    var tr = rows[i];
+    if (tr.classList.contains('embed-row')) continue;
+    var cell = tr.querySelector('td.rank');
+    if (!cell) continue;                               // '매칭된 상품 없음' 줄
+    n++;
+    cell.textContent = n === 1 ? '🥇' : n === 2 ? '🥈' : n === 3 ? '🥉' : String(n);
+  }
+}
+
+/**
+ * 지금 화면 상태를 그대로 담은 HTML 파일을 내려받는다.
+ * 저장 버튼 자체는 저장본에서 지워, 받은 파일을 또 저장하는 혼란을 막는다.
+ * X·인스타 카드는 다른 사이트에서 받아오는 내용이라 파일에 담기지 않는다(안내문에 명시).
+ */
+function saveSnapshot() {
+  var clone = document.documentElement.cloneNode(true);
+  var box = clone.querySelector('.save-box');
+  if (box) box.remove();
+  var html = '<!DOCTYPE html>' + clone.outerHTML;
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  var base = (location.pathname.split('/').pop() || 'sns-report.html').replace(/\.html?$/i, '');
+  a.download = base + '_saved.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
 }
 
 function parseAndAddPost(platform) {
