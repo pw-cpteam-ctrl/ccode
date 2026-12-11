@@ -204,7 +204,7 @@ function sharedTokens(a, b, weights) {
 // 하나만 겹쳐도 통과시킨다.
 function pairScore(a, b, tokenStats) {
   const { weights, df } = tokenStats;
-  if (a.line !== b.line) return 0; // 상품 라인이 다르면 같은 상품일 수 없음(null↔라인도 금지)
+  if (a.line && b.line && a.line !== b.line) return 0; // 상품 라인이 다르면 같은 상품일 수 없음(null↔라인도 금지)
   const shared = sharedTokens(a, b, weights);
   const rareOnly = shared.length === 1 && (df.get(shared[0]) || Infinity) <= RARE_TOKEN_MAX_DOCS;
   if (shared.length < MIN_SHARED_KEYWORDS && !rareOnly) return 0;
