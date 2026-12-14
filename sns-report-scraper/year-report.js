@@ -24,6 +24,10 @@ const SERIES = [
   { key: 'pw-1', label: '마토메 · X', color: '#60a5fa', kind: 1, side: 'pw', dash: true },
   { key: 'bh-1', label: '마토메 · 인스타', color: '#f9a8d4', kind: 1, side: 'bh', dash: true },
 ];
+// 'total'(총 반응)은 수집 항목이 아니라 아래 세 지표를 더해 만든 값이다. 지표별로 그래프가
+// 셋이면 "그래서 전체적으로 늘었나 줄었나"를 한눈에 못 본다는 피드백이 있어, 합계 그래프를
+// 맨 앞에 둔다. 플랫폼마다 있는 지표가 다르므로(X엔 리트윗, 인스타엔 댓글) 그 점을 제목에 적는다.
+const TOTAL_METRIC = { key: 'total', label: '총 반응', icon: '📊', note: '좋아요 + 댓글 + 리트윗을 더한 값 — X는 좋아요·리트윗, 인스타는 좋아요·댓글이 들어갑니다' };
 const METRICS = [
   { key: 'likes', label: '좋아요', icon: '❤️' },
   { key: 'comments', label: '댓글', icon: '💬' },
@@ -64,6 +68,9 @@ function buildGrid(pairs) {
         const v = num(r[mt.key]);
         if (v === null) return;
         cell[side][mt.key] = (cell[side][mt.key] || 0) + v;
+        // 하나라도 읽힌 지표가 있으면 합계를 만든다. 셋 다 못 읽은 달은 total도 없는
+        // 상태로 남아야 그래프가 그 달을 0으로 떨어뜨리지 않는다.
+        cell[side].total = (cell[side].total || 0) + v;
       });
       cell.posts.push({ side, url: r.url, label: p.label });
     });
@@ -131,7 +138,7 @@ function chart(grid, metric) {
     `<span class="lg"><i style="background:${s.color}${s.dash ? ';opacity:.75' : ''}"></i>${esc(s.label)}</span>`).join('');
 
   return `<section class="card">
-    <h3>${metric.icon} 월별 ${esc(metric.label)}${metric.xOnly ? ' <span class="sub2">(X만 해당)</span>' : ''}${flatNote}</h3>
+    <h3>${metric.icon} 월별 ${esc(metric.label)}${metric.xOnly ? ' <span class="sub2">(X만 해당)</span>' : ''}${metric.note ? ` <span class="sub2">(${esc(metric.note)})</span>` : ''}${flatNote}</h3>
     <div class="legend">${legend}</div>
     <div class="chart-wrap"><svg viewBox="-42 -8 ${W + 60} ${H + 34}" preserveAspectRatio="none" class="chart">
       ${grids}${months}${lines}
@@ -313,7 +320,7 @@ details.emon>summary:hover{color:#be185d}
   <b>실선 = 신규 예고</b> · 점선 = 마토메 &nbsp;|&nbsp; <b style="color:#1d4ed8">파랑 = X</b> · <b style="color:#be185d">분홍 = Instagram</b><br>
   <span style="color:#6b7280">※ n월 신규 예고는 n−1월 말에, n월 마토메는 n월 초에 게시된 글입니다.</span></div>
 ${summary(grid)}
-${METRICS.map(mt => chart(grid, mt)).join('')}
+${[TOTAL_METRIC, ...METRICS].map(mt => chart(grid, mt)).join('')}
 ${table(grid)}
 ${failBlock}${unknownBlock}
 ${emb.html}
