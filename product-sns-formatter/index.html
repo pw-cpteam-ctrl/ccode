@@ -710,7 +710,9 @@ html[data-theme="glass"] .theme-toggle{border:0;background:rgba(255,255,255,.7);
       <button class="secondary" id="btnHarvestZip">📦 완성 이미지 전체 ZIP</button>
       <button class="secondary" id="btnHarvestCopyX">📋 X 원고 전체 복사</button>
       <button class="secondary" id="btnHarvestCopyIns">📋 인스타용 원고 전체 복사</button>
+      <button id="btnHarvestReadyZip">🚀 게시 준비 ZIP</button>
     </div>
+    <p class="desc" style="margin-top:6px;">🚀 <b>게시 준비 ZIP</b>은 사진과 <b>검수까지 끝난 원고</b>가 둘 다 있는 상품만 담아요 — 상품별 폴더 안에 사진과 인스타용 원고가 같이 들어갑니다. 빠진 상품은 이유와 함께 아래에 표시돼요.</p>
     <div class="status" id="harvestStatus"></div>
   </div>
 
@@ -3956,6 +3958,86 @@ async function harvestZip() {
     ? `⚠ ${total - failed.length}/${total}장만 담겼어요 — 빠진 것: ${failed.join(', ')}`
     : `✓ 완료 (${total}장)`;
 }
+/* 게시 준비 ZIP — 사진과 "현재 원고 기준 검수본"이 둘 다 있는 상품만 상품별 폴더로 담는다.
+   기존 전체 ZIP/전체 복사는 중간 점검용이라 그대로 두고, 이건 "그대로 올리면 되는 것만"
+   받는 용도로 따로 둔다. 예전에는 ZIP은 사진만 보고, 원고 복사는 초안도 같이 복사해서
+   받는 사람이 다시 상품별로 맞춰야 했다.
+   검수 판정은 reviewedText 하나로 끝난다 — 2차 입력을 고치면 그 자리에서 비워지므로
+   (finalTextInput 핸들러) "검수 전"과 "검수 후 또 고침"이 같은 조건에 걸린다. */
+async function harvestReadyZip() {
+  const statusEl = $('#harvestStatus');
+  if (typeof JSZip === 'undefined') { statusEl.textContent = 'ZIP 라이브러리 로딩 실패 — 새로고침 후 다시 시도해주세요.'; return; }
+
+  const ready = [], skipped = [];
+  for (const p of PRODUCTS) {
+    const name = (p.title || '').trim() || '(제목 없음)';
+    const reasons = [];
+    if (!p.images.length) reasons.push('이미지 없음');
+    if (!(p.finalText || '').trim()) reasons.push('원고 없음');
+    else if (!(p.reviewedText || '').trim()) reasons.push('검수 전');
+    if (reasons.length) skipped.push(`${name}: ${reasons.join(' · ')}`);
+    else ready.push(p);
+  }
+  const skipLine = skipped.length ? ` / 빠진 것 — ${skipped.join(', ')}` : '';
+  if (!ready.length) { statusEl.textContent = `게시 준비가 끝난 상품이 없어요.${skipLine}`; return; }
+
+  /* 폴더 이름은 제목만 쓰되, 겹치면 뒤에 번호를 붙인다. 전체 ZIP이 "01. 제목"처럼 순번을
+     앞에 붙이는 건 제목이 비거나 같을 때 JSZip이 같은 폴더를 돌려줘서 사진이 조용히
+     덮어써진 사고 때문이다(harvestZip 주석). 여기선 "커비/" 형태를 써야 해서, 겹칠 때만
+     "커비 (2)"로 피한다. */
+  const used = new Map();
+  const folderNameOf = p => {
+    const base = safeFileName(p.title || '');
+    const n = (used.get(base) || 0) + 1;
+    used.set(base, n);
+    return n === 1 ? base : `${base} (${n})`;
+  };
+
+  const total = ready.reduce((n, p) => n + p.images.length, 0);
+  let done = 0;
+  const failed = [];
+  statusEl.textContent = `만드는 중... 0/${total}장`;
+  const zip = new JSZip();
+
+  for (const p of ready) {
+    for (const slide of p.images) {
+      for (const cutKey of cutKeysOf(slide)) {       // 나눈 칸의 둘째 사진부터도 같이 불러온다
+        if (imgCache.has(cutKey)) continue;
+        const blob = await idbGet(cutKey).catch(() => null);
+        if (blob) { try { imgCache.set(cutKey, await loadImageFromBlob(blob)); } catch { /* 아래에서 실패로 잡힌다 */ } }
+      }
+    }
+    const label = folderNameOf(p);
+    const folder = zip.folder(label);
+
+    for (let i = 0; i < p.images.length; i++) {
+      try {                                          // 한 장이 실패해도 나머지는 담는다
+        const blob = await exportSlidePng(p, i);
+        if (!blob) throw new Error('이미지를 만들지 못했어요');
+        folder.file(`${String(i + 1).padStart(2, '0')}.png`, blob);
+      } catch { failed.push(`${label} ${i + 1}번`); }
+      done += 1;
+      statusEl.textContent = `만드는 중... ${done}/${total}장`;
+      if (done % 4 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+
+    // 원고는 검수본에서만 뽑는다(1차 초안 p.result도, 2차 입력 p.finalText도 아님).
+    // 맨 앞 ﻿는 윈도우 메모장에서 한글이 깨져 보이는 걸 막는 표식이다.
+    folder.file('인스타원고.txt', '﻿' + insVersion(p.reviewedText).replace(/\n/g, '\r\n'));
+  }
+
+  try {
+    const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    downloadBlob(zipBlob, `게시준비_${new Date().toISOString().slice(0, 10)}.zip`);
+  } catch (err) {
+    statusEl.textContent = `ZIP을 만들지 못했어요 (${err.message}). 상품 수를 줄여서 나눠 받아보세요.`;
+    return;
+  }
+
+  statusEl.textContent = (failed.length
+    ? `⚠ 상품 ${ready.length}개 중 사진 ${total - failed.length}/${total}장만 담겼어요 — 빠진 사진: ${failed.join(', ')}`
+    : `✓ 완료 — 상품 ${ready.length}개 (${total}장)`) + skipLine;
+}
 function harvestCopy(kind) {
   const withDraft = PRODUCTS.filter(p => p.finalText);
   const statusEl = $('#harvestStatus');
@@ -3974,6 +4056,7 @@ $('#btnResetProducts').addEventListener('click', resetAllProducts);
 $('#btnHarvestZip').addEventListener('click', harvestZip);
 $('#btnHarvestCopyX').addEventListener('click', () => harvestCopy('x'));
 $('#btnHarvestCopyIns').addEventListener('click', () => harvestCopy('ins'));
+$('#btnHarvestReadyZip').addEventListener('click', harvestReadyZip);
 // 하단 고정 바는 아래 "오늘 작업 전체 내려받기"와 같은 동작을 부른다 — 이미지를 만들다가
 // 결과를 받으려고 화면 세 개 분량을 내려갔다 올라오던 왕복을 없애는 게 목적이다.
 $('#dockZip').addEventListener('click', harvestZip);
