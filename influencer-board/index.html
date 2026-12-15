@@ -539,6 +539,29 @@
   .rc-stage-b.s1 { background: #fef3c7; color: #92400e; }
   .rc-stage-b.s2 { background: #dbeafe; color: #1d4ed8; }
   .rc-stage-b.s3 { background: #dcfce7; color: #166534; }
+  /* 다른 프로젝트 탭 */
+  .pj-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
+  .pj-chip { border: 1px solid #d6d3d1; background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13.5px; cursor: pointer; }
+  .pj-chip.is-on { background: #1c1917; color: #fff; border-color: #1c1917; font-weight: 700; }
+  .pj-sync { font-size: 12.5px; color: var(--ink-500); margin: 0 0 10px; }
+  .pj-note { color: #1d4ed8; }
+  .pj-head { margin: 4px 0 10px; font-size: 15px; }
+  .pj-head span { font-size: 12.5px; color: var(--ink-500); margin: 0 6px; }
+  .pj-n { font-size: 13px; color: var(--red); margin-left: 4px; }
+  .pj-form label { display: block; margin: 6px 0; font-size: 13px; }
+  .pj-form input { width: min(420px, 100%); margin-left: 6px; }
+  .pj-del { color: var(--red); }
+  ul.pj-today { list-style: none; padding: 0; margin: 0; }
+  ul.pj-today li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid #f0efed; }
+  .pj-due { font-weight: 700; color: #1d4ed8; white-space: nowrap; font-size: 12.5px; }
+  .pj-due.is-late { color: var(--red); }
+  .pj-last { font-size: 12.5px; color: var(--ink-500); }
+  td.pj-todo input[type=text] { width: 13em; }
+  td.pj-todo input, td.pj-todo span { display: block; margin: 2px 0; }
+  tr.pj-st-done td, tr.pj-st-hold td { opacity: .55; }
+  #pj-add-name { width: 14em; }
+  table.pjtable th:nth-child(4), table.pjtable td:nth-child(4) { width: 1%; white-space: nowrap; }
+  table.pjtable th:last-child { width: 42%; }
   .atcell { white-space: nowrap; }
   /* 지급 요약 — 진행 탭 맨 아래 */
   .paysum { margin-top: 28px; }
@@ -661,7 +684,7 @@
   }
   function mailRangeSet(n) { try { localStorage.setItem(MAIL_RANGE_KEY, String(n)); } catch (e) { /* 저장 못 해도 이번 화면에는 적용 */ } }
   // 화면 이름(예전 탭 이름 포함 — 저장된 값이 예전 이름이어도 열리게). 예전 확정 후보·연락 이력·연락 원고는 '섭외' 한 화면으로 합쳤다.
-  var VIEWS = { list: '사람별', round: '회차별', coupon: '쿠폰 발급', settle: '노션 기록', recruit: '섭외' };
+  var VIEWS = { list: '사람별', round: '회차별', coupon: '쿠폰 발급', settle: '노션 기록', recruit: '섭외', proj: '다른 프로젝트' };
   var OLD_VIEW = { cand: 'recruit', mail: 'recruit', outreach: 'recruit' };
   var view = (function () {
     try { var v = localStorage.getItem(VIEW_KEY); v = OLD_VIEW[v] || v; return VIEWS[v] ? v : 'list'; }
@@ -1990,6 +2013,9 @@
     var fromEvents = mailEvents.map(function (e) {
       return { date: new Date(e.at), dir: e.dir, addr: e.addr || null, name: cleanMailName(e.name), dname: e.dname || null, subject: e.subject || '', fa: e.fa || null, folder: e.folder || null, uid: e.uid != null ? e.uid : null, uidv: e.uidv || '', ack: !!e.ack, links: e.links || [] };
     });
+    mailMsgsAll = fromEvents;   // 다른 프로젝트 탭이 제목으로 골라 쓴다
+    // 다른 프로젝트 제목 키워드에 걸리는 메일은 메가하우스 화면(섭외·연락 이력·정산)에서 뺀다 — 엉뚱한 사람이 '내가 답할 차례'에 섞이지 않게
+    fromEvents = fromEvents.filter(function (x) { return !projOfSubject(x.subject); });
     var msgs = mailDedupe(fromEvents.concat(mailFileMsgs));
     mailInfo = msgs.length ? buildMailInfo(msgs, mailFileMeta.mails + mailEvents.length, mailFileMeta.fw) : null;
   }
@@ -3655,11 +3681,214 @@
     });
   }
 
+
+  // ─── 다른 프로젝트 (범용 인플 응대) ─────────────────────────────
+  // 메가하우스가 아닌 프로젝트의 인플 메일을 '메일 제목 키워드'로 골라, 프로젝트마다
+  //   ① 오늘 챙길 것(기한이 다가온 건 + 내가 답할 차례) ② 사람별 상태판(단계·다음 할 일·기한)을 보여 준다.
+  // 메일은 메가하우스와 같은 연락 이력(웍스 메일함 → 비공개 저장소, 본문 없음)을 쓴다. 그래서 그 프로젝트 메일이
+  // 서버가 읽는 폴더(MAIL_FOLDERS)에 들어와 있어야 보인다. 단계·할 일·기한은 비공개 저장소(projects.json)에 저장돼 기기 간 공유된다.
+  var projData = null, projLoading = false, projMsg = '', projEdit = null, mailMsgsAll = [];
+  var PROJ_SEL_KEY = 'ib-proj';
+  var PROJ_SOON_DAYS = 3;   // 기한이 이 날짜 안으로 다가오면 '오늘 챙길 것'에 올린다
+  var PROJ_STAGE = { '': '진행 중', hold: '보류', done: '끝남' };
+  function projList() { return projData && projData.projects ? projData.projects : []; }
+  function projOfSubject(subj) {
+    var t = mailCleanSubject(subj).toLowerCase().replace(/\s+/g, '');
+    if (!t) return '';
+    var hit = '';
+    projList().forEach(function (p) {
+      if (!hit && (p.keys || []).some(function (k) { var kk = String(k).toLowerCase().replace(/\s+/g, ''); return kk.length >= 2 && t.indexOf(kk) >= 0; })) hit = p.id;
+    });
+    return hit;
+  }
+  function loadProjects() {
+    if (projData || projLoading || !code) return;
+    projLoading = true;
+    api({ code: code, action: 'proj-get' }).then(function (r) {
+      projLoading = false;
+      projData = (r.status === 200 && r.data.ok && r.data.data) || { projects: [], people: {} };
+      if (mailEvents.length) rebuildMailInfo();
+      renderList();
+    }).catch(function () { projLoading = false; projData = { projects: [], people: {} }; renderList(); });
+  }
+  function projCur() {
+    var list = projList(), id = '';
+    try { id = localStorage.getItem(PROJ_SEL_KEY) || ''; } catch (e) { /* 기본값 */ }
+    return list.filter(function (p) { return p.id === id; })[0] || list[0] || null;
+  }
+  function projDays(due) {
+    var d = parseDay(due);
+    return d ? Math.round((d - dayStart(new Date())) / 864e5) : null;
+  }
+  function projDueText(due) {
+    var n = projDays(due);
+    if (n === null) return '';
+    var d = parseDay(due);
+    return md(d) + ' · ' + (n < 0 ? (-n) + '일 지남' : n === 0 ? '오늘' : 'D-' + n);
+  }
+  // 그 프로젝트의 사람들 — 메일에서 묶은 사람 + 메일 없이 직접 추가한 사람(DM·카톡 연락 등)
+  function projPeople(p) {
+    var msgs = mailDedupe(mailMsgsAll.filter(function (x) { return projOfSubject(x.subject) === p.id; }));
+    var info = msgs.length ? buildMailInfo(msgs, msgs.length, 0) : { list: [] };
+    var state = (projData.people || {})[p.id] || {};
+    var seen = {};
+    var out = info.list.map(function (it) {
+      var k = draftKey(it); seen[k] = true;
+      return { key: k, it: it, st: state[k] || {} };
+    });
+    Object.keys(state).forEach(function (k) {
+      if (seen[k] || !state[k].manual) return;
+      out.push({ key: k, it: { name: state[k].name || k, subs: [], turn: '', days: 0, last: null, addr: '' }, st: state[k] });
+    });
+    return out;
+  }
+  function projSave(p, x, patch) {
+    var st = Object.assign({ name: x.it.name, stage: x.st.stage || '', todo: x.st.todo || '', due: x.st.due || '', manual: x.st.manual ? 1 : 0 }, patch);
+    projMsg = '저장 중…';
+    api(Object.assign({ code: code, action: 'proj-person', pid: p.id, key: x.key }, st)).then(function (r) {
+      if (r.status === 200 && r.data.ok) { projData = r.data.data; projMsg = ''; }
+      else projMsg = '저장하지 못했습니다. 잠시 후 다시 해 주세요.';
+      renderSoon();
+    }).catch(function () { projMsg = '저장하지 못했습니다. 잠시 후 다시 해 주세요.'; renderSoon(); });
+  }
+  function projSubsHtml(it) {
+    return (it.subs || []).map(function (s) {
+      var label = esc(s.title) + ' <i>' + md(s.date) + ' ' + mailDirText(s.dir) + '</i>';
+      if (!s.ref) return '<span class="ml-sub" title="' + esc(s.title) + '">' + label + '</span>';
+      var open = !!mailOpen[mailRefKey(s.ref)];
+      return '<button class="ml-sub ml-sub-btn' + (open ? ' is-open' : '') + '" data-ml="' + esc(JSON.stringify(s.ref)) + '" title="눌러서 본문 보기">' + (open ? '▾ ' : '▸ ') + label + '</button>' +
+        (open ? mailBodyHtml(s.ref) : '');
+    }).join('');
+  }
+  function projBox() {
+    if (!projData) { loadProjects(); return '<div class="empty">프로젝트 목록을 불러오는 중…</div>'; }
+    var list = projList(), p = projCur();
+    var chips = '<div class="pj-bar">' + list.map(function (x) {
+      return '<button class="pj-chip' + (p && x.id === p.id ? ' is-on' : '') + '" data-pj="' + esc(x.id) + '">' + esc(x.name) + '</button>';
+    }).join('') + '<button class="mini" id="pj-new">+ 프로젝트 추가</button></div>';
+    var sync = '<p class="pj-sync">' + (mailSync.syncedAt ? '메일 마지막으로 가져온 시각: ' + esc(fmtAt(mailSync.syncedAt)) : '아직 메일을 가져온 적이 없습니다') +
+      ' <button class="mini" id="pj-sync"' + (mailSync.busy ? ' disabled' : '') + '>' + (mailSync.busy ? '가져오는 중…' : '지금 메일 가져오기') + '</button>' +
+      (mailSync.note ? ' <span class="pj-note">' + esc(mailSync.note) + '</span>' : '') + '</p>';
+    var editing = projEdit && (projEdit.id === '' || (p && projEdit.id === p.id));
+    var form = !editing ? '' :
+      '<section class="rbox pj-form"><h2 class="rbox-h">' + (projEdit.id ? '프로젝트 고치기' : '새 프로젝트') + '</h2>' +
+      '<label>프로젝트 이름 <input id="pj-name" type="text" maxlength="30" value="' + esc(projEdit.name || '') + '" placeholder="예: ○○ 콜라보" /></label>' +
+      '<label>메일 제목 키워드 <input id="pj-keys" type="text" value="' + esc((projEdit.keys || []).join(', ')) + '" placeholder="예: [○○ 협업], ○○ 콜라보 (쉼표로 여러 개)" /></label>' +
+      '<p class="rbox-desc">제목에 이 글자가 들어간 메일만 이 프로젝트로 모읍니다(띄어쓰기·대소문자 무시, 2자 이상). 이 메일들은 메가하우스 화면에서는 빠집니다.<br />' +
+      '⚠ 그 메일이 보드가 읽는 메일 폴더에 들어와 있어야 합니다 — 웍스에서 “제목에 키워드 포함 → 협업 폴더로 이동” 규칙을 만들어 두는 게 가장 확실합니다.</p>' +
+      '<div class="cd-act"><button class="mini is-main" id="pj-save">저장</button><button class="mini" id="pj-cancel">취소</button>' +
+      (projEdit.id ? '<button class="mini pj-del" id="pj-del">' + (projEdit.armed ? '정말 삭제(한 번 더)' : '프로젝트 삭제') + '</button>' : '') + '</div></section>';
+    if (!p) {
+      return chips + form + (editing ? '' : '<section class="rbox"><h2 class="rbox-h">다른 프로젝트 응대</h2>' +
+        '<p class="rbox-desc">메가하우스가 아닌 프로젝트의 인플 메일을 따로 모아, 답장을 놓치지 않게 챙기는 화면입니다.<br />' +
+        '① 웍스에서 그 프로젝트 메일이 보드가 읽는 폴더로 들어오게 해 두고 ② [+ 프로젝트 추가]에서 이름과 메일 제목 키워드를 넣으면 ③ 그 제목의 메일이 사람별로 묶여 “내가 답할 차례”와 기한이 정리됩니다.</p></section>');
+    }
+    var people = projPeople(p);
+    var today = people.filter(function (x) {
+      if (x.st.stage === 'done' || x.st.stage === 'hold') return false;
+      var n = x.st.due ? projDays(x.st.due) : null;
+      return (n !== null && n <= PROJ_SOON_DAYS) || x.it.turn === 'me';
+    }).map(function (x) {
+      var n = x.st.due ? projDays(x.st.due) : null;
+      // 기한 지난 것 → 기한 가까운 것 → 답장 오래 밀린 것
+      return { x: x, rank: n !== null && n <= PROJ_SOON_DAYS ? n : 100 - x.it.days };
+    }).sort(function (a, b) { return a.rank - b.rank; });
+    var todayHtml = '<section class="rbox"><h2 class="rbox-h">오늘 챙길 것 <span class="pj-n">' + today.length + '명</span></h2>' +
+      (today.length ? '<ul class="pj-today">' + today.map(function (o) {
+        var x = o.x, n = x.st.due ? projDays(x.st.due) : null, why = [];
+        if (n !== null && n <= PROJ_SOON_DAYS) why.push('<span class="pj-due' + (n < 0 ? ' is-late' : '') + '">' + esc(x.st.todo || '할 일') + ' · ' + esc(projDueText(x.st.due)) + '</span>');
+        if (x.it.turn === 'me') why.push('<span class="ml-turn me">' + esc(mailTurnText(x.it)) + '</span>');
+        var lastSub = x.it.subs && x.it.subs[0];
+        return '<li><b>' + esc(x.it.name) + '</b>' + why.join('') + (lastSub ? '<span class="pj-last">' + esc(lastSub.title) + '</span>' : '') + '</li>';
+      }).join('') + '</ul>' : '<div class="empty">지금 챙길 것이 없습니다. 기한이 ' + PROJ_SOON_DAYS + '일 안으로 다가오거나 상대 메일이 오면 여기에 올라옵니다.</div>') + '</section>';
+    var order = { '': 0, hold: 1, done: 2 }, trank = { me: 0, '': 1, them: 2, ok: 3 };
+    people.sort(function (a, b) {
+      var sa = order[a.st.stage || ''], sb = order[b.st.stage || ''];
+      if (sa !== sb) return sa - sb;
+      var da = a.st.due || '9999', db = b.st.due || '9999';
+      if (da !== db) return da < db ? -1 : 1;
+      return (trank[a.it.turn] - trank[b.it.turn]) || (b.it.days - a.it.days);
+    });
+    var rowsHtml = people.map(function (x) {
+      var k = esc(x.key), st = x.st.stage || '';
+      return '<tr class="pj-st-' + (st || 'on') + '" data-pjk="' + k + '">' +
+        '<td class="cd-name"><b>' + esc(x.it.name) + '</b>' + (x.it.addr ? '<span class="ml-addr">' + esc(x.it.addr) + '</span>' : '') + (x.st.manual ? '<span class="ml-guess">직접 추가</span>' : '') + '</td>' +
+        '<td>' + (x.it.turn ? '<span class="ml-turn ' + x.it.turn + '">' + esc(mailTurnText(x.it)) + '</span>' : '<span class="cd-none">메일 없음</span>') + '</td>' +
+        '<td class="pj-todo"><input type="text" data-pj-todo="' + k + '" maxlength="80" value="' + esc(x.st.todo || '') + '" placeholder="다음 할 일 (예: 초안 받기)" />' +
+          '<input type="date" data-pj-due="' + k + '" value="' + esc(x.st.due || '') + '" />' +
+          (x.st.due ? '<span class="pj-due' + (projDays(x.st.due) < 0 ? ' is-late' : '') + '">' + esc(projDueText(x.st.due)) + '</span>' : '') + '</td>' +
+        '<td><select data-pj-stage="' + k + '">' + Object.keys(PROJ_STAGE).map(function (v) { return '<option value="' + v + '"' + (v === st ? ' selected' : '') + '>' + PROJ_STAGE[v] + '</option>'; }).join('') + '</select></td>' +
+        '<td>' + projSubsHtml(x.it) + draftHtml(x.it) + '</td>' +
+        '</tr>';
+    }).join('');
+    var board = '<section class="rbox"><div class="cp-bar"><b>사람별 상태판</b><span class="cp-n">' + people.length + '명</span><span class="cp-sp"></span>' +
+      '<input id="pj-add-name" type="text" maxlength="40" placeholder="메일 없이 연락한 분 이름" /><button class="mini" id="pj-add">직접 추가</button></div>' +
+      (people.length ? '<div class="scroll"><table class="mltable pjtable"><thead><tr><th>이름</th><th>메일 상태</th><th>다음 할 일 · 기한</th><th>단계</th><th>주고받은 메일 (제목을 누르면 본문)</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+        : '<div class="empty">제목에 “' + esc((p.keys || []).join('”, “')) + '”가 들어간 메일이 아직 없습니다. 메일이 보드가 읽는 폴더에 들어오는지, 키워드가 맞는지 확인해 주세요.</div>') +
+      '</section>';
+    return chips + form + sync + (projMsg ? '<p class="ml-fresh">' + esc(projMsg) + '</p>' : '') +
+      '<p class="pj-head"><b>' + esc(p.name) + '</b> <span>제목 키워드: ' + esc((p.keys || []).join(', ')) + '</span> <button class="mini" id="pj-edit">고치기</button></p>' +
+      todayHtml + board +
+      '<p class="foot">“내가 답할 차례”는 그 사람의 마지막 메일을 상대가 보냈다는 뜻입니다. 다음 할 일·기한·단계는 저장소에 저장돼 다른 기기에서도 보입니다. ' +
+      '“끝남”으로 바꾸면 오늘 챙길 것에서 빠지고 표 맨 아래로 내려갑니다. 답장 쓰기 칸은 이 브라우저에만 저장됩니다.</p>';
+  }
+  function bindProj() {
+    var p = projCur();
+    var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    Array.prototype.forEach.call(root.querySelectorAll('[data-pj]'), function (b) {
+      b.addEventListener('click', function () { try { localStorage.setItem(PROJ_SEL_KEY, b.getAttribute('data-pj')); } catch (e) { /* 이번만 */ } projEdit = null; renderList(); });
+    });
+    on('pj-new', function () { projEdit = { id: '', name: '', keys: [] }; renderList(); });
+    on('pj-edit', function () { projEdit = { id: p.id, name: p.name, keys: p.keys }; renderList(); });
+    on('pj-cancel', function () { projEdit = null; renderList(); });
+    on('pj-sync', function () { mailSyncRun('mail-sync'); });
+    on('pj-save', function () {
+      var name = document.getElementById('pj-name').value.trim();
+      var keys = document.getElementById('pj-keys').value.split(/[,，]/).map(function (k) { return k.trim(); }).filter(function (k) { return k.length >= 2; });
+      if (!name || !keys.length) { projMsg = '프로젝트 이름과 메일 제목 키워드(2자 이상)를 넣어 주세요.'; renderList(); return; }
+      projMsg = '저장 중…'; renderList();
+      api({ code: code, action: 'proj-save', id: projEdit.id, name: name, keys: keys }).then(function (r) {
+        if (r.status === 200 && r.data.ok) {
+          projData = r.data.data; projMsg = '';
+          var mine = projData.projects.filter(function (x) { return x.name === name; }).slice(-1)[0];
+          if (mine) { try { localStorage.setItem(PROJ_SEL_KEY, mine.id); } catch (e) { /* 이번만 */ } }
+          projEdit = null; rebuildMailInfo();
+        } else projMsg = '저장하지 못했습니다. 잠시 후 다시 해 주세요.';
+        renderList();
+      }).catch(function () { projMsg = '저장하지 못했습니다. 잠시 후 다시 해 주세요.'; renderList(); });
+    });
+    on('pj-del', function () {
+      if (!projEdit.armed) { projEdit.armed = true; renderList(); return; }
+      api({ code: code, action: 'proj-del', id: projEdit.id }).then(function (r) {
+        if (r.status === 200 && r.data.ok) { projData = r.data.data; projEdit = null; projMsg = '프로젝트를 지웠습니다(메일 이력은 그대로 남습니다).'; rebuildMailInfo(); }
+        else projMsg = '지우지 못했습니다.';
+        renderList();
+      });
+    });
+    on('pj-add', function () {
+      var el = document.getElementById('pj-add-name'), nm = el.value.trim();
+      if (!nm || !p) return;
+      projSave(p, { key: nm.replace(/\s+/g, '').toLowerCase(), it: { name: nm }, st: {} }, { manual: 1 });
+    });
+    if (!p) return;
+    var find = function (k) { return projPeople(p).filter(function (x) { return x.key === k; })[0]; };
+    Array.prototype.forEach.call(root.querySelectorAll('[data-pj-todo]'), function (el) {
+      el.addEventListener('change', function () { var x = find(el.getAttribute('data-pj-todo')); if (x) projSave(p, x, { todo: el.value.trim() }); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-pj-due]'), function (el) {
+      el.addEventListener('change', function () { var x = find(el.getAttribute('data-pj-due')); if (x) projSave(p, x, { due: el.value }); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-pj-stage]'), function (el) {
+      el.addEventListener('change', function () { var x = find(el.getAttribute('data-pj-stage')); if (x) projSave(p, x, { stage: el.value }); });
+    });
+  }
+
   // 탭은 하는 일 순서대로 셋. 진행·정산은 안에서 두 화면을 버튼으로 바꾼다.
   var TABS = [
     { key: 'recruit', label: '섭외', desc: '오픈 전, 후보에게 연락하고 답장을 챙길 때 씁니다. 노션 후보 표를 붙여넣으면 한 사람당 한 줄로 연락 상태와 원고가 정리됩니다.', subs: [['recruit', '']] },
     { key: 'progress', label: '진행', desc: '접수가 들어온 뒤 초안·업로드·리워드 지급을 챙길 때 씁니다.', subs: [['list', '사람별'], ['round', '회차별']] },
-    { key: 'pay', label: '정산', desc: '오픈 후 쿠폰을 발급하고, 스마트스토어 실적을 노션에 기록할 때 씁니다.', subs: [['coupon', '쿠폰 발급'], ['settle', '노션 기록']] }
+    { key: 'pay', label: '정산', desc: '오픈 후 쿠폰을 발급하고, 스마트스토어 실적을 노션에 기록할 때 씁니다.', subs: [['coupon', '쿠폰 발급'], ['settle', '노션 기록']] },
+    { key: 'proj', label: '다른 프로젝트', desc: '메가하우스 외 프로젝트의 인플 메일을 메일 제목으로 모아, 답장할 차례와 기한을 챙길 때 씁니다.', subs: [['proj', '']] }
   ];
   var SUB_KEY = 'ib-subview';
   function tabOf(v) { for (var i = 0; i < TABS.length; i++) if (TABS[i].subs.some(function (s2) { return s2[0] === v; })) return TABS[i]; return TABS[1]; }
@@ -3682,7 +3911,11 @@
   }
 
   function renderList() {
-    if ((view === 'recruit' || view === 'settle') && !mailSync.loaded) loadMailEvents();
+    if ((view === 'recruit' || view === 'settle' || view === 'proj') && !mailSync.loaded) loadMailEvents();
+    if (!projData) loadProjects();   // 다른 프로젝트 메일을 메가하우스 화면에서 빼려면 어느 화면이든 키워드를 알아야 한다
+    // 다른 프로젝트는 메가하우스 오픈 일정과 상관없이 돌아가니, 이 탭을 열면 오픈 기간 밖이어도 5시간 넘게 지난 메일을 한 번 가져온다
+    if (view === 'proj' && mailSync.configured && !mailSync.busy && !mailSync.projAuto && mailSync.syncedAt &&
+        Date.now() - new Date(mailSync.syncedAt).getTime() > MAIL_AUTO_HOURS * 36e5) { mailSync.projAuto = true; setTimeout(function () { mailSyncRun('mail-sync', 0, true); }, 0); }
     var list = visibleRows();
     var liveRows = list.filter(function (r) { return r.latest && !isSettled(r); });
     var partCount = list.filter(function (r) { return r.latest && isPartPaid(r); }).length;
@@ -3795,7 +4028,7 @@
       '<button class="mini" id="reload">새로고침</button>' +
       '<button class="mini" id="lock">잠그기</button>' +
       '</div>' +
-      (view === 'round' ? roundBox() : view === 'coupon' ? couponBox() : view === 'cand' ? candBox() : view === 'mail' ? mailBox() : view === 'settle' ? settleBox() : view === 'recruit' ? recruitBox() : openBox() +
+      (view === 'round' ? roundBox() : view === 'coupon' ? couponBox() : view === 'cand' ? candBox() : view === 'mail' ? mailBox() : view === 'settle' ? settleBox() : view === 'recruit' ? recruitBox() : view === 'proj' ? projBox() : openBox() +
       (list.length
         ? '<div class="scroll"><table class="listtable"><thead><tr>' +
           '<th class="pick"></th><th>활동명</th><th>네이버 ID</th><th class="sortable' + (sortBy === 'draft' ? ' is-on' : '') + '" data-sort="draft">초안 예정일' + (sortBy === 'draft' ? ' <span class="sort-ar">▾</span>' : '') + '</th>' +
@@ -3845,6 +4078,7 @@
     if (cpCsv) cpCsv.addEventListener('click', couponCsv);
     if (view === 'settle') bindSettle();
     if (view === 'recruit') bindRecruit();
+    if (view === 'proj') bindProj();
     var tabsEl = root.querySelector('.tabs'), tabOn = root.querySelector('.tab.is-on');
     if (tabsEl && tabOn) tabsEl.scrollLeft = tabOn.offsetLeft - (tabsEl.clientWidth - tabOn.offsetWidth) / 2;
     Array.prototype.forEach.call(root.querySelectorAll('.ml-sub-btn'), function (b) {

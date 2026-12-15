@@ -42,6 +42,10 @@ const CANDIDATES_PATH = 'creator-logs/candidates.json';
 const OUTREACH_TPL_PATH = 'creator-logs/outreach-templates.json';   // 연락 원고 틀
 const CONTACT_PATH = 'creator-logs/contact-status.json';            // 섭외 DM 연락 상태
 const CAND_NAME_MAX = 40;
+// 메가하우스 외 다른 프로젝트의 인플 응대(다른 프로젝트 탭). 프로젝트 이름·메일 제목 키워드와
+// 사람별 단계·다음 할 일·기한만 담는다 — 메일 본문·연락처는 담지 않는다(메일은 연락 이력에서 제목으로 골라 본다).
+const PROJECTS_PATH = 'creator-logs/projects.json';
+const PROJ_MAX = 20, PROJ_PEOPLE_MAX = 400;
 const CAND_LINK_MAX = 200;
 const CAND_BATCH_MAX = 200;
 
@@ -360,6 +364,51 @@ export default async function handler(req, res) {
       clean.sender = str(t.sender).slice(0, 30);   // 원고에 들어갈 담당자 이름
       await writeGithubFile({ ...gh, path: OUTREACH_TPL_PATH, content: JSON.stringify(clean, null, 2) + '\n', message: 'creator-guide 연락 원고 틀 저장', sha: f ? f.sha : undefined });
       res.status(200).json({ ok: true, templates: clean });
+      return;
+    }
+
+    // 다른 프로젝트 탭 — 읽기 / 프로젝트 저장·삭제 / 사람 한 명의 단계·할 일·기한 저장
+    if (action === 'proj-get' || action === 'proj-save' || action === 'proj-del' || action === 'proj-person') {
+      const f = await readGithubFile({ ...gh, path: PROJECTS_PATH });
+      let data = { projects: [], people: {} };
+      if (f) { try { const d = JSON.parse(f.content) || {}; data = { projects: Array.isArray(d.projects) ? d.projects : [], people: d.people && typeof d.people === 'object' ? d.people : {} }; } catch { /* 깨졌으면 빈 값 */ } }
+      if (action === 'proj-get') { res.status(200).json({ ok: true, data }); return; }
+      const b = req.body || {};
+      const txt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+      const pid = txt(b.id || b.pid, 24);
+      let msg;
+      if (action === 'proj-save') {
+        const name = txt(b.name, 30);
+        const keys = (Array.isArray(b.keys) ? b.keys : []).map((k) => txt(k, 30)).filter((k) => k.length >= 2).slice(0, 8);
+        if (!name || !keys.length) { res.status(400).json({ ok: false, reason: 'proj' }); return; }
+        const cur = data.projects.find((x) => x.id === pid);
+        if (cur) { cur.name = name; cur.keys = keys; }
+        else {
+          if (data.projects.length >= PROJ_MAX) { res.status(400).json({ ok: false, reason: 'proj-max' }); return; }
+          data.projects.push({ id: 'p' + Date.now().toString(36), name, keys, at: new Date().toISOString() });
+        }
+        msg = `influencer-board 다른 프로젝트 저장 (${name})`;
+      } else if (action === 'proj-del') {
+        data.projects = data.projects.filter((x) => x.id !== pid);
+        delete data.people[pid];
+        msg = 'influencer-board 다른 프로젝트 삭제';
+      } else {
+        if (!data.projects.some((x) => x.id === pid)) { res.status(400).json({ ok: false, reason: 'proj' }); return; }
+        const key = txt(b.key, 60).toLowerCase();
+        const due = b.due == null || b.due === '' ? '' : String(b.due);
+        const stage = ['', 'hold', 'done'].includes(b.stage) ? b.stage : '';
+        if (!key || (due && !/^\d{4}-\d{2}-\d{2}$/.test(due))) { res.status(400).json({ ok: false, reason: 'proj' }); return; }
+        const map = data.people[pid] = data.people[pid] || {};
+        const cur = { name: txt(b.name, CAND_NAME_MAX), stage, todo: txt(b.todo, 80), due, manual: b.manual ? 1 : 0, at: new Date().toISOString() };
+        if (b.remove || (!cur.stage && !cur.todo && !cur.due && !cur.manual)) delete map[key];   // 빈 값이면 남기지 않는다
+        else {
+          if (!map[key] && Object.keys(map).length >= PROJ_PEOPLE_MAX) { res.status(400).json({ ok: false, reason: 'proj-max' }); return; }
+          map[key] = cur;
+        }
+        msg = 'influencer-board 다른 프로젝트 할 일';
+      }
+      await writeGithubFile({ ...gh, path: PROJECTS_PATH, content: JSON.stringify(data, null, 2) + '\n', message: msg, sha: f ? f.sha : undefined });
+      res.status(200).json({ ok: true, data });
       return;
     }
 
