@@ -539,6 +539,22 @@
   .rc-stage-b.s1 { background: #fef3c7; color: #92400e; }
   .rc-stage-b.s2 { background: #dbeafe; color: #1d4ed8; }
   .rc-stage-b.s3 { background: #dcfce7; color: #166534; }
+  /* 오늘 탭 */
+  .td-top { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 2px 0 8px; font-size: 13px; }
+  .td-start { cursor: pointer; }
+  .td-start span, .td-sync { color: var(--ink-500); font-size: 12.5px; }
+  .td-mega { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 12.5px; }
+  .td-mega-h { color: var(--ink-500); font-weight: 700; margin-right: 2px; }
+  .td-mini { border: 1px solid #e7e5e4; background: #fafaf9; border-radius: 6px; padding: 3px 9px; font: inherit; font-size: 12.5px; cursor: pointer; color: #44403c; }
+  .td-mini.is-warn { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+  .td-c { font-size: 11.5px; opacity: .7; margin-left: 2px; }
+  .td-tag { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: #ecfdf5; color: #047857; white-space: nowrap; }
+  .td-tag.is-mega { background: #eff6ff; color: #1d4ed8; }
+  .td-list li { align-items: center; }
+  .td-mail { flex-basis: 100%; padding-left: 2px; display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: flex-start; }
+  .td-mail > .ml-sub-btn, .td-mail > .ml-sub { flex: 0 1 auto; }
+  .td-mail .ml-dr { flex-basis: 100%; }
+  .td-mail .ml-sub-btn { width: auto; }
   /* 다른 프로젝트 탭 */
   .pj-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
   .pj-chip { border: 1px solid #d6d3d1; background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13.5px; cursor: pointer; }
@@ -684,9 +700,13 @@
   }
   function mailRangeSet(n) { try { localStorage.setItem(MAIL_RANGE_KEY, String(n)); } catch (e) { /* 저장 못 해도 이번 화면에는 적용 */ } }
   // 화면 이름(예전 탭 이름 포함 — 저장된 값이 예전 이름이어도 열리게). 예전 확정 후보·연락 이력·연락 원고는 '섭외' 한 화면으로 합쳤다.
-  var VIEWS = { list: '사람별', round: '회차별', coupon: '쿠폰 발급', settle: '노션 기록', recruit: '섭외', proj: '다른 프로젝트' };
+  var VIEWS = { list: '사람별', round: '회차별', coupon: '쿠폰 발급', settle: '노션 기록', recruit: '섭외', proj: '다른 프로젝트', today: '오늘' };
   var OLD_VIEW = { cand: 'recruit', mail: 'recruit', outreach: 'recruit' };
+  // 보드를 열 때 첫 화면 — 'today'(기본) 오늘 화면부터 / 'last' 마지막에 보던 화면. 오늘 화면 위 체크칸으로 고른다.
+  var START_KEY = 'ib-start';
+  function startPref() { try { return localStorage.getItem(START_KEY) === 'last' ? 'last' : 'today'; } catch (e) { return 'today'; } }
   var view = (function () {
+    if (startPref() === 'today') return 'today';
     try { var v = localStorage.getItem(VIEW_KEY); v = OLD_VIEW[v] || v; return VIEWS[v] ? v : 'list'; }
     catch (e) { return 'list'; }
   })();
@@ -3883,8 +3903,86 @@
     });
   }
 
+
+  // ─── 오늘 (모든 프로젝트의 답장·기한을 한 목록으로) ───────────────────
+  // 메가하우스와 다른 프로젝트를 같이 할 때 '답할 차례'를 두 군데서 찾다 보니 놓칠 구멍이 생겼다.
+  // 매일 챙길 것(내가 답할 차례 + 기한 임박)만 프로젝트 말머리를 붙여 한 목록으로 모으고, 프로젝트 고유 업무
+  // (메가하우스 접수·지급·정산, 다른 프로젝트 상태판)는 각 탭에 그대로 둔다. 메가하우스 진행 일정은 위에 작게 숫자만.
+  var TODAY_F_KEY = 'ib-today-f';
+  function todayFilter() { try { return localStorage.getItem(TODAY_F_KEY) || ''; } catch (e) { return ''; } }
+  function todayItems() {
+    var out = [];
+    var range = mailRange();
+    if (mailInfo) mailInfo.list.forEach(function (it) {
+      if (it.turn !== 'me' || (range && it.days > range)) return;
+      out.push({ tag: '메가하우스', pid: 'mega', it: it, due: '', todo: '', rank: 100 - it.days });
+    });
+    projList().forEach(function (p) {
+      projPeople(p).forEach(function (x) {
+        if (x.st.stage === 'done' || x.st.stage === 'hold') return;
+        var n = x.st.due ? projDays(x.st.due) : null, soon = n !== null && n <= PROJ_SOON_DAYS;
+        if (!soon && x.it.turn !== 'me') return;
+        out.push({ tag: p.name, pid: p.id, it: x.it, due: soon ? x.st.due : '', todo: x.st.todo || '', rank: soon ? n : 100 - x.it.days });
+      });
+    });
+    return out.sort(function (a, b) { return a.rank - b.rank; });
+  }
+  // 메가하우스 진행 일정 — 위에 한 줄로 숫자만(누르면 그 탭으로)
+  function todayMegaLine() {
+    var limit = addDays(dayStart(new Date()), COUPON_DAYS), soonDraft = addDays(dayStart(new Date()), PROJ_SOON_DAYS);
+    var up = 0, draft = 0, pay = 0, payLate = 0;
+    visibleRows().filter(function (r) { return r.latest; }).forEach(function (r) {
+      var st = stageOf(r);
+      if (st.id === 'upload') up++;
+      else if (st.id === 'draft' && st.when && st.when <= soonDraft) draft++;
+      else if ((st.id === 'pay1' || st.id === 'settle') && st.when && st.when <= limit) { pay++; if (st.when < dayStart(new Date())) payLate++; }
+    });
+    var chip = function (n, label, to, warn) { return '<button class="td-mini' + (n && warn ? ' is-warn' : '') + '" data-view="' + to + '">' + label + ' <b>' + n + '</b></button>'; };
+    return '<div class="td-mega"><span class="td-mega-h">메가하우스 진행</span>' +
+      chip(up, '업로드 확인 필요', 'list', true) + chip(draft, '초안 ' + PROJ_SOON_DAYS + '일 안', 'list') +
+      chip(pay, '이번 주까지 지급' + (payLate ? ' (지난 것 ' + payLate + ')' : ''), 'coupon', payLate) + '</div>';
+  }
+  function todayBox() {
+    if (!projData) loadProjects();
+    var f = todayFilter(), all = todayItems();
+    var tags = [['', '전체']].concat([['mega', '메가하우스']]).concat(projList().map(function (p) { return [p.id, p.name]; }));
+    var items = f ? all.filter(function (x) { return x.pid === f; }) : all;
+    var cnt = function (id) { return id ? all.filter(function (x) { return x.pid === id; }).length : all.length; };
+    var start = '<label class="td-start"><input type="checkbox" id="td-start"' + (startPref() === 'today' ? ' checked' : '') + ' /> 보드를 열면 이 화면부터 보기 <span>(끄면 마지막에 보던 화면)</span></label>';
+    var sync = '<span class="td-sync">' + (mailSync.syncedAt ? '메일 ' + esc(fmtAt(mailSync.syncedAt)) + ' 기준' : '메일을 아직 가져오지 않았습니다') +
+      ' <button class="mini" id="pj-sync"' + (mailSync.busy ? ' disabled' : '') + '>' + (mailSync.busy ? '가져오는 중…' : '지금 메일 가져오기') + '</button>' +
+      (mailSync.note ? ' <span class="pj-note">' + esc(mailSync.note) + '</span>' : '') + '</span>';
+    var chips = '<div class="pj-bar">' + tags.map(function (t) {
+      return '<button class="pj-chip' + (t[0] === f ? ' is-on' : '') + '" data-tdf="' + esc(t[0]) + '">' + esc(t[1]) + ' <span class="td-c">' + cnt(t[0]) + '</span></button>';
+    }).join('') + '</div>';
+    var list = items.length ? '<ul class="pj-today td-list">' + items.map(function (x) {
+      var why = [];
+      if (x.due) why.push('<span class="pj-due' + (projDays(x.due) < 0 ? ' is-late' : '') + '">' + esc(x.todo || '할 일') + ' · ' + esc(projDueText(x.due)) + '</span>');
+      if (x.it.turn === 'me') why.push('<span class="ml-turn me">' + esc(mailTurnText(x.it)) + '</span>');
+      return '<li><span class="td-tag' + (x.pid === 'mega' ? ' is-mega' : '') + '">' + esc(x.tag) + '</span><b>' + esc(x.it.name) + '</b>' + why.join('') +
+        '<div class="td-mail">' + projSubsHtml({ subs: (x.it.subs || []).slice(0, 1) }) + draftHtml(x.it) + '</div></li>';
+    }).join('') + '</ul>' : '<div class="empty">' + (mailSync.loaded && mailInfo !== undefined ? '지금 답할 메일과 다가온 기한이 없습니다.' : '메일을 불러오는 중…') + '</div>';
+    return '<div class="td-top">' + start + sync + '</div>' + todayMegaLine() + chips +
+      '<section class="rbox"><h2 class="rbox-h">오늘 챙길 것 <span class="pj-n">' + items.length + '건</span></h2>' + list + '</section>' +
+      '<p class="foot">“내가 답할 차례”는 그 사람의 마지막 메일을 상대가 보냈다는 뜻입니다(메가하우스는 최근 ' + (mailRange() || '전체') + (mailRange() ? '일' : '') + ' 안의 연락만 — 섭외 탭 메일함의 보기 기간과 같음). ' +
+      '기한은 다른 프로젝트 탭에서 넣은 다음 할 일 · 기한이 ' + PROJ_SOON_DAYS + '일 안으로 다가온 것입니다. 메가하우스의 접수·지급·정산은 진행·정산 탭에서 합니다.</p>';
+  }
+  function bindToday() {
+    var st = document.getElementById('td-start');
+    if (st) st.addEventListener('change', function () { try { localStorage.setItem(START_KEY, st.checked ? 'today' : 'last'); } catch (e) { /* 이번만 */ } });
+    var sy = document.getElementById('pj-sync');
+    if (sy) sy.addEventListener('click', function () { mailSyncRun('mail-sync'); });
+    Array.prototype.forEach.call(root.querySelectorAll('.td-mini'), function (b) {
+      b.addEventListener('click', function () { view = b.getAttribute('data-view'); rememberSub(view); try { localStorage.setItem(VIEW_KEY, view); } catch (e) { /* 이번만 */ } renderList(); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-tdf]'), function (b) {
+      b.addEventListener('click', function () { try { localStorage.setItem(TODAY_F_KEY, b.getAttribute('data-tdf')); } catch (e) { /* 이번만 */ } renderList(); });
+    });
+  }
+
   // 탭은 하는 일 순서대로 셋. 진행·정산은 안에서 두 화면을 버튼으로 바꾼다.
   var TABS = [
+    { key: 'today', label: '오늘', desc: '모든 프로젝트에서 지금 답할 메일과 다가온 기한을 한 목록으로 봅니다. 말머리로 어느 프로젝트인지 구분합니다.', subs: [['today', '']] },
     { key: 'recruit', label: '섭외', desc: '오픈 전, 후보에게 연락하고 답장을 챙길 때 씁니다. 노션 후보 표를 붙여넣으면 한 사람당 한 줄로 연락 상태와 원고가 정리됩니다.', subs: [['recruit', '']] },
     { key: 'progress', label: '진행', desc: '접수가 들어온 뒤 초안·업로드·리워드 지급을 챙길 때 씁니다.', subs: [['list', '사람별'], ['round', '회차별']] },
     { key: 'pay', label: '정산', desc: '오픈 후 쿠폰을 발급하고, 스마트스토어 실적을 노션에 기록할 때 씁니다.', subs: [['coupon', '쿠폰 발급'], ['settle', '노션 기록']] },
@@ -3911,10 +4009,10 @@
   }
 
   function renderList() {
-    if ((view === 'recruit' || view === 'settle' || view === 'proj') && !mailSync.loaded) loadMailEvents();
+    if ((view === 'recruit' || view === 'settle' || view === 'proj' || view === 'today') && !mailSync.loaded) loadMailEvents();
     if (!projData) loadProjects();   // 다른 프로젝트 메일을 메가하우스 화면에서 빼려면 어느 화면이든 키워드를 알아야 한다
     // 다른 프로젝트는 메가하우스 오픈 일정과 상관없이 돌아가니, 이 탭을 열면 오픈 기간 밖이어도 5시간 넘게 지난 메일을 한 번 가져온다
-    if (view === 'proj' && mailSync.configured && !mailSync.busy && !mailSync.projAuto && mailSync.syncedAt &&
+    if ((view === 'proj' || view === 'today') && mailSync.configured && !mailSync.busy && !mailSync.projAuto && mailSync.syncedAt &&
         Date.now() - new Date(mailSync.syncedAt).getTime() > MAIL_AUTO_HOURS * 36e5) { mailSync.projAuto = true; setTimeout(function () { mailSyncRun('mail-sync', 0, true); }, 0); }
     var list = visibleRows();
     var liveRows = list.filter(function (r) { return r.latest && !isSettled(r); });
@@ -4028,7 +4126,7 @@
       '<button class="mini" id="reload">새로고침</button>' +
       '<button class="mini" id="lock">잠그기</button>' +
       '</div>' +
-      (view === 'round' ? roundBox() : view === 'coupon' ? couponBox() : view === 'cand' ? candBox() : view === 'mail' ? mailBox() : view === 'settle' ? settleBox() : view === 'recruit' ? recruitBox() : view === 'proj' ? projBox() : openBox() +
+      (view === 'round' ? roundBox() : view === 'coupon' ? couponBox() : view === 'cand' ? candBox() : view === 'mail' ? mailBox() : view === 'settle' ? settleBox() : view === 'recruit' ? recruitBox() : view === 'proj' ? projBox() : view === 'today' ? todayBox() : openBox() +
       (list.length
         ? '<div class="scroll"><table class="listtable"><thead><tr>' +
           '<th class="pick"></th><th>활동명</th><th>네이버 ID</th><th class="sortable' + (sortBy === 'draft' ? ' is-on' : '') + '" data-sort="draft">초안 예정일' + (sortBy === 'draft' ? ' <span class="sort-ar">▾</span>' : '') + '</th>' +
@@ -4079,6 +4177,7 @@
     if (view === 'settle') bindSettle();
     if (view === 'recruit') bindRecruit();
     if (view === 'proj') bindProj();
+    if (view === 'today') bindToday();
     var tabsEl = root.querySelector('.tabs'), tabOn = root.querySelector('.tab.is-on');
     if (tabsEl && tabOn) tabsEl.scrollLeft = tabOn.offsetLeft - (tabsEl.clientWidth - tabOn.offsetWidth) / 2;
     Array.prototype.forEach.call(root.querySelectorAll('.ml-sub-btn'), function (b) {
