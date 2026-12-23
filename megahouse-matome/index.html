@@ -21,11 +21,23 @@
 *{box-sizing:border-box;}html,body{margin:0;padding:0;}
 body{background:var(--ui-bg);color:var(--ui-text);font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;display:flex;min-height:100vh;}
 
+/* 패널 폭을 직접 끌어 넓히거나, 통째로 접어 포스터를 크게 볼 수 있게.
+   사진이 많을 때 이름 칸이 좁아 답답했고, 포스터를 크게 보려면 방법이 없었음 */
+body.panel-hidden .panel{display:none;}
+.panel-resizer{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:60;}
+.panel-resizer:hover{background:rgba(20,82,192,.25);}
+.panel-toggle{position:fixed;left:var(--panel-w,380px);top:50%;transform:translate(-50%,-50%);
+  z-index:70;width:26px;height:54px;border-radius:0 9px 9px 0;border:1px solid var(--ui-border);
+  border-left:none;background:var(--ui-panel);color:var(--ui-text);cursor:pointer;font-size:13px;
+  font-weight:800;font-family:inherit;box-shadow:2px 0 6px rgba(0,0,0,.08);padding:0;transform-origin:center;}
+.panel-toggle:hover{background:var(--ui-accent);color:#fff;border-color:var(--ui-accent);}
+body.panel-hidden .panel-toggle{left:0;transform:translate(0,-50%);border-radius:0 9px 9px 0;}
+
 /* ═══ 패널 ═══ */
 /* [고정 머리 | 스크롤 본문 | 고정 버튼] 3단.
    예전엔 버튼 바가 position:sticky였는데 패널의 padding-bottom:100px 때문에
    화면 맨 아래가 아니라 그보다 100px 위에 멈춰서 목록 중간을 덮었음. */
-.panel{width:380px;min-width:380px;height:100vh;overflow:hidden;border-right:1px solid var(--ui-border);
+.panel{width:var(--panel-w,380px);min-width:var(--panel-w,380px);position:relative;height:100vh;overflow:hidden;border-right:1px solid var(--ui-border);
   background:var(--ui-panel);padding:16px 15px 11px;display:grid;
   /* 패널은 제목·저장슬롯·페이지탭·그룹탭·스크롤영역·하단버튼 6줄이다.
      '남는 공간을 먹는 줄(1fr)'을 5번째(스크롤 영역)에 정확히 걸어야 한다.
@@ -475,6 +487,7 @@ body.exporting .cell-replace-btn{display:none!important;}
 
 <!-- ═══ 컨트롤 패널 ═══ -->
 <div class="panel">
+  <div class="panel-resizer" id="panelResizer" title="끌어서 패널 폭 조절"></div>
   <div class="p-head">
     <div class="p-head-1">
       <h1>메가하우스 신제품 예고 메이커</h1>
@@ -645,7 +658,7 @@ body.exporting .cell-replace-btn{display:none!important;}
     <div class="frow" id="rowHeaderPad" style="display:none"><span class="flbl">헤더 끈 자리<br>여백</span>
       <div class="field"><input type="range" id="headerPad" min="5" max="120" value="47" oninput="toggleHeader()"/></div></div>
 
-    <details class="fold" id="foldType">
+    <details class="fold" id="foldType" open>
       <summary>글자 크기 · 위치 <span class="cnt" id="cntType"></span></summary>
       <div class="body">
         <div id="typePreview">
@@ -800,6 +813,7 @@ body.exporting .cell-replace-btn{display:none!important;}
 </div>
 
 <!-- ═══ 스테이지 ═══ -->
+<button class="panel-toggle" id="panelToggle" title="패널 접기/펴기 (Ctrl+B)">◀</button>
 <div class="stage" id="stage">
   <div class="stage-toolbar" id="stageToolbar">
   <div class="stage-toolbar-inner" style="display:inline-flex;align-items:center;gap:10px;background:rgba(0,0,0,.25);backdrop-filter:blur(4px);border-radius:20px;padding:6px 16px;">
@@ -2000,6 +2014,47 @@ function attachSliderReadouts() {
 }
 // 저장본을 불러오면 슬라이더 값만 바뀌고 input 이벤트는 안 나므로 직접 갱신해준다
 function syncSliderReadouts() { _rvList.forEach(f => f()); }
+/* ── 패널 폭 조절 + 접기 ──
+   사진이 많으면 이름 칸이 좁아 답답했고, 포스터를 크게 보려면 패널을 치울 방법이 없었다.
+   폭은 손잡이를 끌어서, 접기는 가장자리 버튼이나 Ctrl+B로. 둘 다 다음에 열어도 유지된다 */
+const PANEL_MIN = 300, PANEL_MAX = 760;
+function setPanelWidth(px, save) {
+  const w = Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.round(px)));
+  document.documentElement.style.setProperty('--panel-w', w + 'px');
+  if (save !== false) localStorage.setItem('mh_panel_w', w);
+}
+function setPanelHidden(on, save) {
+  document.body.classList.toggle('panel-hidden', on);
+  const b = document.getElementById('panelToggle');
+  if (b) { b.textContent = on ? '▶' : '◀'; b.title = (on ? '패널 펴기' : '패널 접기') + ' (Ctrl+B)'; }
+  if (save !== false) localStorage.setItem('mh_panel_hidden', on ? '1' : '0');
+  requestAnimationFrame(() => { if (typeof fitScale === 'function') fitScale(); });
+}
+(function initPanelChrome() {
+  const savedW = +localStorage.getItem('mh_panel_w');
+  if (savedW) setPanelWidth(savedW, false);
+  setPanelHidden(localStorage.getItem('mh_panel_hidden') === '1', false);
+
+  const btn = document.getElementById('panelToggle');
+  if (btn) btn.addEventListener('click', () => setPanelHidden(!document.body.classList.contains('panel-hidden')));
+
+  const rz = document.getElementById('panelResizer');
+  if (rz) rz.addEventListener('mousedown', e => {
+    e.preventDefault();
+    const move = ev => setPanelWidth(ev.clientX + 3);
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+      document.body.style.userSelect = ''; if (typeof fitScale === 'function') fitScale(); };
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  });
+
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B')) {
+      e.preventDefault(); setPanelHidden(!document.body.classList.contains('panel-hidden'));
+    }
+  });
+})();
+
 function syncOhRowBtn() { const b = $('#ohRowBtn'); if (b) b.textContent = ohRow ? '가로 1줄' : '세로 2단'; }
 // 가로 1줄은 설명 여백(20px)과 날짜 알약 여백(20px)이 기본으로 깔려 있어 0에서도 꽤 떨어진다.
 // 더 붙일 수 있게 가로일 때만 음수까지 연다(세로는 줄 간격이라 음수가 의미 없음)
