@@ -68,6 +68,7 @@
   .slotsq .s-del { position:absolute; top:2px; right:2px; width:15px; height:15px; display:none; align-items:center; justify-content:center; border-radius:50%; background:rgba(255,255,255,.9); font-size:10px; font-weight:700; color:var(--muted); }
   .slotsq.filled:hover .s-del { display:flex; }
   .slotsq .s-del:hover { color:var(--danger); }
+  @media (hover:none) { .slotsq.filled .s-del { display:flex; width:24px; height:24px; font-size:12px; top:3px; right:3px; } }   /* 폰: 마우스 올리기가 없어 ✕가 안 보였음(누르면 그 슬롯이 먼저 불러와짐) → 늘 보이게 */
   .stagewrap { flex:0 0 324px; width:324px; } /* canvas 실폭(324px)으로 고정 — 안내문구가 캔버스 중심에 맞도록 */
 
   /* 이전입력 설명 | 사진 크롭·배경지 슬라이더 — 2열 카드 */
@@ -182,7 +183,7 @@
   #genCopy { flex:7; background:#2a6fc4; border-color:#2a6fc4; color:#fff; font-weight:700; }
   #genCopy:hover { background:#2160ad; border-color:#2160ad; color:#fff; }
   #doCopy { flex:3; }
-  #t_copy { width:100%; min-height:220px; background:#fff; border:1px solid var(--line2); border-radius:8px; color:var(--text); padding:11px; font-size:14px; line-height:1.6; font-family:'Pretendard',sans-serif; resize:vertical; }
+  #t_copy { width:100%; min-height:300px; background:#fff; border:1px solid var(--line2); border-radius:8px; color:var(--text); padding:11px; font-size:14px; line-height:1.6; font-family:'Pretendard',sans-serif; resize:vertical; }
   /* 4번 칸 두 입력을 한 줄에 — 칸 폭이 360px 아래로 좁아지면(폰 등) 저절로 위아래로 */
   .field-pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); column-gap:12px; }
   .field-pair .field, .field-pair .field:last-child { margin-bottom:12px; }
@@ -444,6 +445,27 @@
     .field-row { flex-direction:column; gap:0; }
     .field-head { flex:1 1 auto; }
     .field-row .field { margin-bottom:12px; }
+
+    /* ── 폰 터치·글자 (2026-12) ──
+       재 보니 손가락으로 누르기엔 작은 것(높이 40px 미만)이 34개였다 — 체크박스 16px, ± 버튼 30px,
+       채우기·원고 버튼 35px, 접는 설명 제목은 누르는 높이가 18px. 최소 40~44px로 키운다.
+       입력칸 글자는 16px — iOS는 16px보다 작은 칸을 누르면 화면을 저절로 확대해서 매번 다시 줄여야 했다 */
+    .field input[type=text], .field textarea, .field select, .tweetrow input { font-size:16px; min-height:44px; }
+    #t_copy, .copyhl { font-size:16px; }   /* 원고 칸과 뒤의 형광펜 판은 같은 크기여야 겹친다 */
+    #t_copy { min-height:380px; }   /* 16px에선 줄이 커져서 칸도 키워야 원고가 거의 다 보인다 */
+    .btn2 { min-height:44px; }
+    .follow-tg { min-height:40px; }
+    .stepper button { width:42px; height:42px; }
+    .check { min-height:40px; margin-top:4px; font-size:14px; }
+    .check input { width:20px; height:20px; }
+    details.explain > summary { padding:10px 0; }
+    .pslot-add { padding:10px 0; font-size:13.5px; }
+    .igcrop-reset { padding:8px 12px; font-size:13px; }
+    .igcrop-btns { height:40px; } .igcrop-btns button { min-height:38px; }
+    .dockbar .btn, .btn-dock, .btn-refresh { min-height:44px; }
+    .mnav button { min-height:42px; }
+    .cardPreview .th-star, .cardPreview .th-del { width:24px; height:24px; top:-8px; font-size:12px; }
+    .cardPreview .th-star { left:-8px; } .cardPreview .th-del { right:-8px; }
   }
 </style>
 </head>
@@ -1882,7 +1904,9 @@ const MOBILE = matchMedia('(max-width:860px)');
 (function(){
   const mT=document.getElementById('mTweet'), row=document.querySelector('.tweetrow'), st=document.getElementById('tweetStatus'),
         home=document.querySelector('.cardInput .combo12');
-  function place(){ if(MOBILE.matches){ mT.append(row, st); } else { home.before(row, st); } }
+  const tw=document.getElementById('t_tweet'), twLong=tw.placeholder;
+  function place(){ if(MOBILE.matches){ mT.append(row, st); } else { home.before(row, st); }
+    tw.placeholder = MOBILE.matches ? '🐦 트윗 링크 붙여넣기' : twLong; }   // 폰은 칸이 좁아 긴 안내가 잘림
   place(); MOBILE.addEventListener('change', place);
   const target={ text:'.box-y', input:'.cardInput', crop:'.igcrop-wrap', slots:'.cardSlots' };
   function setFold(k, open){ document.body.classList.toggle('f-'+k, open);
