@@ -120,10 +120,10 @@
   .upload.compact .icon { font-size:20px; }
   .combo-text { flex:1 1 78%; min-width:0; }
 
-  /* 3·텍스트: ①헤드라인 + ②작품명 2열 (헤드라인은 '원형 최초공개' 6자가 다 보이는 폭) */
+  /* 3·텍스트: ①헤드라인 + ②작품명 2열 (헤드라인은 가장 긴 '채색원형 최초공개' 8자가 다 보이는 폭 — 예전 134px은 잘렸음) */
   .field-row { display:flex; gap:8px; margin-bottom:12px; }
   .field-row .field { margin-bottom:0; }
-  .field-head { flex:0 0 134px; }
+  .field-head { flex:0 0 160px; }
   .field-head select { padding-left:8px; padding-right:4px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
   .field-work { flex:1 1 auto; min-width:0; }
 
@@ -198,7 +198,7 @@
   .slotbox-note { font-size:11px; color:var(--muted); line-height:1.45; margin-bottom:8px; }
   .spacewarn { font-size:12px; color:var(--danger); font-weight:600; line-height:1.5; margin-top:6px; min-height:0; }
   /* 저장 실패/용량정리 등 조용히 넘어가면 안 되는 알림용 토스트 */
-  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); max-width:520px; width:calc(100% - 48px); background:#2b2f36; color:#fff; font-size:13px; font-weight:500; line-height:1.5; padding:13px 16px; border-radius:10px; box-shadow:0 8px 28px rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:9999; text-align:center; }
+  #toast { position:fixed; left:50%; bottom:calc(var(--dockH, 66px) + 14px); transform:translateX(-50%) translateY(20px); max-width:520px; width:calc(100% - 48px); background:#2b2f36; color:#fff; font-size:13px; font-weight:500; line-height:1.5; padding:13px 16px; border-radius:10px; box-shadow:0 8px 28px rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:9999; text-align:center; }
   #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
   #toast.warn { background:#8a2f3d; }
   #undoBtn { padding:9px 12px; line-height:1; display:inline-flex; align-items:center; justify-content:center; }
@@ -972,9 +972,9 @@ function runValidation(){
   const workOk = !!state.work.trim() && state.work.trim()!=='[작품명]';
   const filled = workOk && (!needProduct || !!state.text.product.trim());
   let blocked = true;
-  if(!state.img){ dl.disabled=true; bm.textContent='사진을 먼저 올려주세요.'; }
-  else if(!src){ dl.disabled=true; bm.textContent='2번 원문 입력은 필수입니다.'; }
-  else if(!filled){ dl.disabled=true; bm.textContent= needProduct ? '작품명과 제품명(캐릭터)을 채워주세요.' : '작품명을 채워주세요.'; }
+  if(!state.img){ dl.disabled=true; bm.textContent='1번 칸에 사진을 먼저 올려주세요.'; }
+  else if(!src){ dl.disabled=true; bm.textContent='1번 칸에 원문을 붙여넣어 주세요(필수).'; }
+  else if(!filled){ dl.disabled=true; bm.textContent= needProduct ? '3번 칸의 작품명과 제품명(캐릭터)을 채워주세요.' : '3번 칸의 작품명을 채워주세요.'; }
   else { dl.disabled=false; bm.textContent=''; blocked=false; }
   const dla=document.getElementById('downloadAll'); if(dla) dla.disabled=blocked;   // 전체 다운로드도 같은 기준
   ['postX','postIG'].forEach(id=>{ const b=document.getElementById(id); if(b) b.disabled=blocked; });   // SNS 올리기도 같은 기준
@@ -1217,6 +1217,10 @@ function saveSlots(a){
   return {ok:false};
 }
 let _toastTimer=null;
+// 알림이 하단 바를 가리지 않게 바 높이를 재서 그 위에 띄운다
+(function(){ const d=document.getElementById('dockbar'); if(!d) return;
+  const f=()=>document.documentElement.style.setProperty('--dockH', d.getBoundingClientRect().height+'px');
+  f(); new ResizeObserver(f).observe(d); })();
 function showToast(msg, warn){
   const el=document.getElementById('toast'); if(!el) return;
   el.textContent=msg; el.classList.toggle('warn', !!warn); el.classList.add('show');
