@@ -377,6 +377,11 @@ details.logos summary{font-size:13px;color:var(--ui-sub);cursor:pointer;padding:
 /* 라벨 · 조작 · 값을 한 줄에 */
 .frow{display:grid;grid-template-columns:82px 1fr;align-items:center;gap:8px;min-height:32px;margin-bottom:5px;}
 .frow.pair{grid-template-columns:82px 1fr 1fr;}
+/* 막대 2개가 나란한 줄 — 이름을 왼쪽에 2줄로 모아두면 어느 이름이 어느 막대인지
+   알 수 없다. 막대마다 제 이름을 바로 위에 붙인다 */
+.frow.pair2{grid-template-columns:1fr 1fr;align-items:end;}
+.frow.pair2 .field{display:flex;flex-direction:column;gap:3px;}
+.frow.pair2 .slbl{font-size:12px;font-weight:600;color:var(--ui-sub);line-height:1.2;}
 .frow.trio{grid-template-columns:82px 1fr 58px 1fr;}
 /* 오픈일 입력칸 + 페이지별 ON/OFF를 한 칸 안에 나란히 — 줄을 늘리지 않으려고 */
 .openbox{display:flex;gap:4px;align-items:center;}
@@ -405,6 +410,7 @@ hr.pdiv{border:none;border-top:1px solid var(--ui-border);margin:15px 0 11px;}
   padding:8px 10px 4px;margin-bottom:9px;}
 .fixedbox .frow{grid-template-columns:76px 1fr;}
 .fixedbox .frow.pair{grid-template-columns:76px 1fr 1fr;}
+.fixedbox .frow.pair2{grid-template-columns:1fr 1fr;}
 
 /* 사진 행: 상시 노출 13개 → 접힌 행 + 선택 시 상세 */
 /* 가로 구분선은 파란 테두리로 이미 펼친 게 보이는 상태에서 한 번 더 긋는 셈이라 없앰
@@ -763,19 +769,19 @@ body.exporting .cell-replace-btn{display:none!important;}
     <!-- 페이지 전체 사진에 걸리는 설정 묶음 -->
     <div class="fixedbox">
     <div class="sec">셀 배경 블러 (셀 배경이 '블러'인 칸에만 적용)</div>
-    <div class="frow pair"><span class="flbl">퍼짐 <span id="blurPxVal">10</span>px<br>밝기 <span id="blurBrightVal">80</span>%</span>
-      <div class="field"><input type="range" id="sliderBlurPx" min="0" max="30" value="10" oninput="blurPx=+this.value;document.getElementById('blurPxVal').textContent=this.value;refresh()"/></div>
-      <div class="field"><input type="range" id="sliderBlurBright" min="50" max="120" value="80" oninput="blurBright=+this.value;document.getElementById('blurBrightVal').textContent=this.value;refresh()"/></div></div>
+    <div class="frow pair2">
+      <div class="field"><span class="slbl">퍼짐 <span id="blurPxVal">10</span>px</span><input type="range" id="sliderBlurPx" min="0" max="30" value="10" oninput="blurPx=+this.value;document.getElementById('blurPxVal').textContent=this.value;refresh()"/></div>
+      <div class="field"><span class="slbl">밝기 <span id="blurBrightVal">80</span>%</span><input type="range" id="sliderBlurBright" min="50" max="120" value="80" oninput="blurBright=+this.value;document.getElementById('blurBrightVal').textContent=this.value;refresh()"/></div></div>
     <div class="frow"><span class="flbl">일괄</span>
       <div class="fin"><button class="ptab" style="flex:1;padding:6px" onclick="setAllBlur(true)">블러 전체 ON</button>
         <button class="ptab" style="flex:1;padding:6px" onclick="setAllBlur(false)">블러 전체 OFF</button></div></div>
     <div class="sec">하단 그라데이션</div>
-    <div class="frow pair"><span class="flbl">시작 <span id="gradValS">54%</span><br>퍼짐 <span id="gradValW">35%</span></span>
-      <div class="field"><input type="range" id="gradStart" min="0" max="90" value="54" step="1" oninput="syncGrad()"/></div>
-      <div class="field"><input type="range" id="gradWidth" min="5" max="200" value="35" step="1" oninput="syncGrad()"/></div></div>
-    <div class="frow pair"><span class="flbl">농도 <span id="gradValO">51%</span><br>압축 <span id="gradValC">0%</span></span>
-      <div class="field"><input type="range" id="gradOpacity" min="0" max="200" value="51" step="1" oninput="syncGrad()"/></div>
-      <div class="field"><input type="range" id="gradCompress" min="0" max="60" value="0" step="1" oninput="syncGrad()"/></div></div>
+    <div class="frow pair2">
+      <div class="field"><span class="slbl">시작 <span id="gradValS">54%</span></span><input type="range" id="gradStart" min="0" max="90" value="54" step="1" oninput="syncGrad()"/></div>
+      <div class="field"><span class="slbl">퍼짐 <span id="gradValW">35%</span></span><input type="range" id="gradWidth" min="5" max="200" value="35" step="1" oninput="syncGrad()"/></div></div>
+    <div class="frow pair2">
+      <div class="field"><span class="slbl">농도 <span id="gradValO">51%</span></span><input type="range" id="gradOpacity" min="0" max="200" value="51" step="1" oninput="syncGrad()"/></div>
+      <div class="field"><span class="slbl">압축 <span id="gradValC">0%</span></span><input type="range" id="gradCompress" min="0" max="60" value="0" step="1" oninput="syncGrad()"/></div></div>
     </div>
 
     <div class="sec">줄별 제품명 크기</div>
