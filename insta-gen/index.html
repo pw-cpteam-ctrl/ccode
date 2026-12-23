@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔔</text></svg>"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <style>
-  :root { --bg:#f3f4f6; --panel:#ffffff; --line:#e3e5ea; --line2:#d2d6dd; --accent:#e0668f; --text:#1f2329; --muted:#6b7280; --danger:#d83a52; }
+  :root { --bg:#f3f4f6; --panel:#ffffff; --line:#e3e5ea; --line2:#d2d6dd; --accent:#e0668f; --accent-ink:#b93a68; --text:#1f2329; --muted:#596170; --head:#3f4652; --danger:#d83a52; }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; }
   /* 데스크톱(861px~)에선 줄바꿈으로 아래로 내려보내는 대신 가로 스크롤로 뺀다 — 안 그러면
      화면이 좁아질 때 ④ 인스타 규격 크롭 섹션이 저 아래로 밀려서 존재 자체를 놓치기 쉬움.
@@ -27,9 +27,9 @@
 
   /* 단계 번호를 카드 제목에 붙여 작업 순서가 눈에 보이게 */
   .step { display:flex; align-items:center; gap:8px; margin-bottom:11px; }
-  .step .n { flex:0 0 auto; width:21px; height:21px; border-radius:50%; background:var(--accent); color:#fff; font-size:11.5px; font-weight:800; display:flex; align-items:center; justify-content:center; }
-  .step .t { font-size:12.5px; font-weight:700; color:var(--muted); letter-spacing:.4px; }
-  .step .aside { margin-left:auto; font-size:11.5px; color:var(--muted); font-weight:400; }
+  .step .n { flex:0 0 auto; width:22px; height:22px; border-radius:50%; background:#c94677; color:#fff; font-size:12.5px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .step .t { font-size:13.5px; font-weight:700; color:var(--head); letter-spacing:.2px; }
+  .step .aside { margin-left:auto; font-size:12px; color:var(--muted); font-weight:400; }
   #stage { width: 324px; height: 405px; border-radius: 14px; box-shadow: 0 10px 36px rgba(0,0,0,.16); cursor: grab; touch-action: none; background: #e9eaee; display:block; } /* 미리보기만 75% 축소 — canvas width/height(1080x1350) 속성은 그대로 = 다운로드 화질 무관 */
   #stage.drag { cursor: grabbing; }
   /* 사진 장 큰 화면 — 카드 미리보기와 같은 자리·크기 */
@@ -41,17 +41,17 @@
      같은 쪽에 모으면 지우려다 표지를 누르게 된다 */
   .th-star, .th-del { position:absolute; top:-5px; width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center;
                       cursor:pointer; background:#fff; border:1px solid #ddd; line-height:1; }
-  .th-star { left:-5px; font-size:11px; color:#bbb; }
-  .th-star.on { color:#f07d1e; cursor:default; }
-  .th-star:not(.on):hover { color:#f07d1e; }
-  .th-del { right:-5px; font-size:10px; color:#999; }
+  .th-star { left:-5px; font-size:11px; color:#8a909b; }
+  .th-star.on { color:#d9650a; cursor:default; }
+  .th-star:not(.on):hover { color:#d9650a; }
+  .th-del { right:-5px; font-size:10px; color:#7c828d; }
   .th-del:hover { color:#d33; }
   @media (hover:none) { .th-star, .th-del { width:24px; height:24px; top:-8px; font-size:13px; } .th-star{ left:-8px; } .th-del{ right:-8px; } }   /* 폰: 손가락으로 누르기 편하게 */
   .pthumb { position:relative; cursor:pointer; }
   .pthumb canvas { width:68px; height:85px; border-radius:5px; display:block; background:#eee; border:1px solid var(--line); }
   .pthumb.sel canvas { outline:2px solid var(--accent); outline-offset:1px; }
   .pthumb .pnum { position:absolute; left:4px; bottom:4px; background:rgba(0,0,0,.62); color:#fff; font-size:10px; font-weight:700; border-radius:4px; padding:1px 5px; pointer-events:none; }
-  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; text-align: center; font-weight: 300; line-height: 1.5; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 10px; text-align: center; font-weight: 400; line-height: 1.5; }
   .subtitle { font-size:16px; color:var(--text); font-weight:700; margin:-2px 0 12px; line-height:1.35; }
 
   /* 이전 입력 슬롯: 세로 6칸 → 가로 한 줄. 칸이 커져서 어느 상품인지 바로 구분된다
@@ -61,9 +61,9 @@
   .slotcol .slotsq { flex:1 1 0; width:auto; height:auto; aspect-ratio:1; }
   .slotsq { position:relative; width:60px; height:60px; border:1.5px dashed var(--line2); border-radius:8px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10.5px; line-height:1.25; color:var(--muted); padding:4px; cursor:pointer; background:#fff; background-size:cover; background-position:center; overflow:hidden; }
   .slotsq.filled { border-style:solid; border-color:var(--line2); color:var(--text); font-weight:600; }
-  .slotsq:hover { border-color:var(--accent); color:var(--accent); }
+  .slotsq:hover { border-color:var(--accent); color:var(--accent-ink); }
   .slotsq.has-thumb:hover { border-color:var(--accent); }
-  .slotsq .s-label { position:absolute; left:0; right:0; bottom:0; background:rgba(0,0,0,.6); color:#fff; font-size:9px; font-weight:600; line-height:1.3; padding:2px 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .slotsq .s-label { position:absolute; left:0; right:0; bottom:0; background:rgba(0,0,0,.66); color:#fff; font-size:10px; font-weight:600; line-height:1.3; padding:2px 3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .slotsq .s-del { position:absolute; top:2px; right:2px; width:15px; height:15px; display:none; align-items:center; justify-content:center; border-radius:50%; background:rgba(255,255,255,.9); font-size:10px; font-weight:700; color:var(--muted); }
   .slotsq.filled:hover .s-del { display:flex; }
   .slotsq .s-del:hover { color:var(--danger); }
@@ -84,11 +84,11 @@
   .pslot-row { display:flex; gap:8px; }
   .pslot { position:relative; flex:1 1 0; min-width:0; border:1.5px dashed var(--line2); border-radius:10px;
            display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
-           padding:12px 6px; text-align:center; font-size:11px; line-height:1.45; color:var(--muted);
+           padding:12px 6px; text-align:center; font-size:12px; line-height:1.45; color:var(--muted);
            font-weight:500; cursor:pointer; background:#fff center/cover no-repeat; min-height:96px; }
-  .pslot:hover { border-color:var(--accent); color:var(--accent); }
+  .pslot:hover { border-color:var(--accent); color:var(--accent-ink); }
   .pslot.filled { border-style:solid; }
-  .pslot.filled .pslot-face { background:rgba(0,0,0,.55); color:#fff; border-radius:6px; padding:2px 6px; font-size:10px; font-weight:700; }
+  .pslot.filled .pslot-face { background:rgba(0,0,0,.62); color:#fff; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:700; }
   .pslot .icon { font-size:18px; }
   /* 선택 표시는 두 칸일 때만 의미가 있으므로 그때만 나타난다 */
   .pslot-row.dual .pslot.sel { outline:3px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
@@ -100,19 +100,19 @@
   .pslot:hover .pslot-del, .pslot:hover .pslot-pick { opacity:1; }
   @media (hover:none) { .pslot-del, .pslot-pick { opacity:1; width:36px; height:36px; font-size:16px; top:6px; } .pslot-del{ right:6px; } .pslot-pick{ left:6px; } .pslot { min-height:120px; } }   /* 폰: 손가락으로 누르기 편한 크기 */
   .pslot-add { display:block; width:100%; margin-top:7px; border:none; background:none; padding:2px 0;
-               font-size:11.5px; color:var(--muted); font-weight:500; cursor:pointer; text-align:left;
+               font-size:12.5px; color:var(--muted); font-weight:500; cursor:pointer; text-align:left;
                font-family:'Pretendard',sans-serif; }
-  .pslot-add:hover { color:var(--accent); text-decoration:underline; }
-  .pslot-hint { font-size:11px; color:var(--muted); margin-top:6px; line-height:1.45; }
+  .pslot-add:hover { color:var(--accent-ink); text-decoration:underline; }
+  .pslot-hint { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.45; }
 
   .combo12 { display:flex; flex-direction:row; gap:14px; align-items:flex-start; }
   .tweetrow { display:flex; gap:8px; margin:0 0 6px; }
   .tweetrow input { flex:1 1 auto; min-width:0; border:1.5px solid var(--line2); border-radius:9px; padding:9px 11px; font-size:13px; font-family:'Pretendard',sans-serif; }
   .tweetrow input:focus { outline:none; border-color:var(--accent); }
   .tweetrow .btn2 { flex:0 0 auto; padding:9px 14px; }
-  .tweet-status { font-size:11.5px; color:var(--muted); line-height:1.5; margin:0 0 10px; min-height:0; }
+  .tweet-status { font-size:12.5px; color:var(--muted); line-height:1.5; margin:0 0 10px; min-height:0; }
   .tweet-status:empty { display:none; }
-  .tweet-status.warn { color:#b8860b; }
+  .tweet-status.warn { color:#8a6416; }
   /* 두 번째 사진 칸이 생겨도 썸네일이 알아볼 만한 크기로 남게 고정폭으로 잡는다 */
   .combo-photo { flex:0 0 156px; display:flex; flex-direction:column; }
   .combo-photo h2 { flex:0 0 auto; }
@@ -130,10 +130,10 @@
   #stage { margin: 0 auto; }
   .stagewrap { flex:0 0 auto; width:auto; }
   h1 { font-size: 20px; font-weight: 700; }
-  h1 small { font-weight: 300; color: var(--muted); font-size: 13px; display: block; margin-top: 4px; }
+  h1 small { font-weight: 400; color: var(--muted); font-size: 13px; display: block; margin-top: 4px; }
 
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
-  .card h2 { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .5px; margin-bottom: 12px; }
+  .card h2 { font-size: 13.5px; font-weight: 700; color: var(--head); letter-spacing: .2px; margin-bottom: 12px; }
   .card.box-y { background:#fffbe9; border-color:#ecdf9e; }
   .card.box-b { background:#edf5fd; border-color:#b9daf1; }
   .card.box-t { background:#f7f0e2; border-color:#e3d3a8; font-size:12px; line-height:1.6; color:var(--text); }
@@ -141,29 +141,29 @@
   .card.box-t .tip { color:var(--muted); margin-top:6px; }
   /* 개선사항 메모장 — 다른 박스와 겹치지 않는 청록 계열(분홍=선택, 빨강=위험과 구분) */
   .card.box-g { background:#edf8f6; border-color:#b5e3dc; }
-  .card.box-g details.explain > summary { color:#2fbca7; }
+  .card.box-g details.explain > summary { color:#12705f; }
 
   .upload { display: block; border: 1.5px dashed var(--line2); border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; transition: .15s; font-weight: 500; color: var(--muted); line-height: 1.5; }
   .upload:hover { border-color: var(--accent); color: var(--accent); }
   .upload input { display: none; }
-  .upload small { display:block; font-size:12px; font-weight:300; margin-top:4px; }
+  .upload small { display:block; font-size:12px; font-weight:400; margin-top:4px; }
 
   .field { margin-bottom: 12px; }
   .field:last-child { margin-bottom: 0; }
-  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
   .field input[type=text], .field textarea, .field select { width: 100%; background: #fff; border: 1px solid var(--line2); border-radius: 8px; color: var(--text); padding: 9px 11px; font-size: 14px; font-weight: 500; font-family:'Pretendard',sans-serif; resize: vertical; }
   .field textarea { line-height: 1.4; }
   .field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--accent); }
   .check { display:flex; align-items:center; gap:7px; margin-top:8px; font-size:13px; color:var(--text); cursor:pointer; }
-  .check input { width:16px; height:16px; accent-color:var(--accent); cursor:pointer; }
-  .note { font-size: 12px; color: var(--muted); font-weight: 400; line-height: 1.5; margin-bottom: 10px; }
-  .preview-line { font-size: 12px; color: var(--text); font-weight: 600; margin-top: 6px; background:#f6f2f4; border:1px solid var(--line); border-radius:7px; padding:6px 9px; }
+  .check input { flex:0 0 auto; width:17px; height:17px; accent-color:var(--accent); cursor:pointer; }
+  .note { font-size: 12.5px; color: var(--muted); font-weight: 400; line-height: 1.5; margin-bottom: 10px; }
+  .preview-line { font-size: 13px; color: var(--text); font-weight: 600; margin-top: 6px; background:#f6f2f4; border:1px solid var(--line); border-radius:7px; padding:6px 9px; }
 
   .slider, .stepper { display: flex; align-items: center; gap: 10px; margin-bottom: 11px; }
   .slider:last-child, .stepper:last-child { margin-bottom: 0; }
-  .slider label, .stepper label { flex: 0 0 80px; font-size: 12px; color: var(--muted); }
+  .slider label, .stepper label { flex: 0 0 84px; font-size: 13px; color: var(--muted); font-weight: 500; }
   .slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); } /* min-width:0 없으면 좁은 칸에서 슬라이더가 카드 밖으로 튀어나감 */
-  .slider .val { flex: 0 0 42px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .slider .val { flex: 0 0 44px; text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .stepper { margin-top: 8px; }
   .stepper .ctrl { display: flex; align-items: center; gap: 8px; }
   .stepper button { width: 30px; height: 30px; border: 1px solid var(--line2); background: #fff; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; color: var(--text); line-height: 1; }
@@ -172,30 +172,30 @@
 
   .btn { width: 100%; border: none; border-radius: 10px; padding: 14px; font-size: 15px; font-weight: 700; cursor: pointer; }
   .btn-primary { background: var(--accent); color: #fff; }
-  .btn-primary:disabled { background: #d7d9de; color: #fff; cursor: not-allowed; }
+  .btn-primary:disabled { background: #e7e9ed; color: #596170; cursor: not-allowed; }
   .blockmsg { color: var(--muted); font-size: 12px; margin-top: 8px; min-height: 14px; font-weight: 500; text-align: center; }
   .copybtns { display:flex; gap:8px; margin-bottom:8px; }
   .btn2 { flex:1; border:1px solid var(--line2); background:#fff; border-radius:8px; padding:9px; font-size:13px; font-weight:600; cursor:pointer; color:var(--text); }
-  .btn2:hover { border-color:var(--accent); color:var(--accent); }
+  .btn2:hover { border-color:var(--accent); color:var(--accent-ink); }
   /* 원고 생성 = 파란 버튼(흰 글씨) · 옆 복사 버튼과 7:3 */
-  #genCopy { flex:7; background:#2f7fd8; border-color:#2f7fd8; color:#fff; font-weight:700; }
-  #genCopy:hover { background:#2569bf; border-color:#2569bf; color:#fff; }
+  #genCopy { flex:7; background:#2a6fc4; border-color:#2a6fc4; color:#fff; font-weight:700; }
+  #genCopy:hover { background:#2160ad; border-color:#2160ad; color:#fff; }
   #doCopy { flex:3; }
-  #t_copy { width:100%; min-height:220px; background:#fff; border:1px solid var(--line2); border-radius:8px; color:var(--text); padding:11px; font-size:13px; line-height:1.6; font-family:'Pretendard',sans-serif; resize:vertical; }
-  .ccount { font-size:12px; color:var(--muted); margin-top:7px; font-variant-numeric:tabular-nums; }
+  #t_copy { width:100%; min-height:220px; background:#fff; border:1px solid var(--line2); border-radius:8px; color:var(--text); padding:11px; font-size:14px; line-height:1.6; font-family:'Pretendard',sans-serif; resize:vertical; }
+  .ccount { font-size:12.5px; color:var(--muted); margin-top:7px; font-variant-numeric:tabular-nums; }
   .ccount b { font-weight:700; }
   /* 280 넘치는 부분 형광펜 — 글자칸 뒤에 같은 글자를 투명하게 깔고, 넘친 부분만 연빨강 배경을 칠한다
      (textarea는 일부만 색칠할 수 없어서 뒤판으로 흉내. 글꼴·여백·줄간격이 글자칸과 같아야 겹친다) */
   .follow-tg { width:100%; margin:0 0 8px; font-size:12.5px; padding:7px 10px; }
-  .follow-tg.off { border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .follow-tg.off { border-color:var(--accent); color:var(--accent-ink); font-weight:700; }
   .copywrap { position:relative; }
   .copywrap #t_copy { position:relative; background:transparent; z-index:1; }
   .copyhl { position:absolute; inset:0; overflow:hidden; pointer-events:none; color:transparent; background:#fff;
-            border:1px solid transparent; border-radius:8px; padding:11px; font-size:13px; line-height:1.6;
+            border:1px solid transparent; border-radius:8px; padding:11px; font-size:14px; line-height:1.6;
             font-family:'Pretendard',sans-serif; white-space:pre-wrap; overflow-wrap:break-word; word-break:break-word; }
   .copyhl mark { background:#ffd3d6; color:transparent; border-radius:2px; }
-  .slotbox-h { font-size:12px; font-weight:700; color:#4b5563; letter-spacing:.3px; margin-bottom:4px; }
-  .slotbox-note { font-size:11px; color:var(--muted); line-height:1.45; margin-bottom:8px; }
+  .slotbox-h { font-size:13.5px; font-weight:700; color:var(--head); letter-spacing:.2px; margin-bottom:8px; }
+  .slotbox-note { font-size:12px; color:var(--muted); line-height:1.45; margin-bottom:8px; }
   .spacewarn { font-size:12px; color:var(--danger); font-weight:600; line-height:1.5; margin-top:6px; min-height:0; }
   /* 저장 실패/용량정리 등 조용히 넘어가면 안 되는 알림용 토스트 */
   #toast { position:fixed; left:50%; bottom:calc(var(--dockH, 66px) + 14px); transform:translateX(-50%) translateY(20px); max-width:520px; width:calc(100% - 48px); background:#2b2f36; color:#fff; font-size:13px; font-weight:500; line-height:1.5; padding:13px 16px; border-radius:10px; box-shadow:0 8px 28px rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:9999; text-align:center; }
@@ -217,7 +217,7 @@
   .igcrop-hint { font-size:12px; color:var(--muted); margin-top:8px; }
   .igcrop-del { position:absolute; top:5px; right:5px; width:19px; height:19px; border-radius:50%; background:rgba(0,0,0,.62); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; cursor:pointer; }
   .igcrop-del:hover { background:var(--danger); }
-  .igcrop-name { font-size:11px; color:var(--muted); margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .igcrop-name { font-size:12px; color:var(--muted); margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .igcrop-btns { margin-top:6px; }
   .igcrop-btns button { width:100%; font-size:12px; padding:7px; }
   .igcrop-empty { font-size:13px; color:var(--muted); margin-top:14px; }
@@ -245,7 +245,7 @@
   /* 초기화 — 되돌리기 어려운 동작이라 눈에 띄되 다른 버튼과 헷갈리지 않게 담백하게 두고,
      올린 사진이 있을 때만 나타난다 */
   .igcrop-reset { margin-left:10px; border:1px solid var(--line2); background:#fff; color:var(--muted);
-                  border-radius:7px; padding:4px 10px; font-size:11.5px; font-weight:600; cursor:pointer;
+                  border-radius:7px; padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer;
                   font-family:'Pretendard',sans-serif; }
   .igcrop-reset:hover { border-color:var(--danger); color:var(--danger); }
   .igcrop-ask { position:fixed; inset:0; background:rgba(10,10,12,.55); display:flex; align-items:center; justify-content:center; z-index:10001; padding:20px; }
@@ -271,17 +271,20 @@
   /* 터치 기기는 hover가 없으므로 항상 보이게(예외) */
   @media (hover:none) { .igcrop-btns button { opacity:1; transform:none; pointer-events:auto; } }
 
+  /* 키보드(Tab)로 이동할 때만 보이는 포커스 테두리 — 마우스로 누를 땐 안 생긴다 */
+  button:focus-visible, select:focus-visible, input[type=checkbox]:focus-visible, .slotsq:focus-visible, .upload:focus-within { outline:2px solid var(--accent-ink); outline-offset:2px; }
+
   /* ===== 설명 = 접히는 패널 (지우지 않음) =====
      기본은 펼침. 접으면 그 상태를 기억해서, 이미 읽은 사람은 계속 접힌 채로 쓴다. */
-  details.explain > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:700; color:#7a6a3e; padding:2px 0; }
+  details.explain > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:7px; font-size:13px; font-weight:700; color:#6b5a2e; padding:3px 0; }
   details.explain > summary::-webkit-details-marker { display:none; }
-  details.explain > summary .caret { transition:transform .18s; font-size:10px; }
+  details.explain > summary .caret { transition:transform .18s; font-size:11px; }
   details.explain[open] > summary .caret { transform:rotate(90deg); }
   details.explain > summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:5px; }
-  details.explain .body { font-size:12px; line-height:1.6; padding-top:9px; }
+  details.explain .body { font-size:12.5px; line-height:1.65; padding-top:9px; }
   details.explain .body > div + div { margin-top:8px; }
-  details.explain.q > summary { color:var(--muted); font-weight:600; font-size:11.5px; }
-  .explain-mini { font-size:11.5px; color:var(--muted); line-height:1.55; }
+  details.explain.q > summary { color:var(--muted); font-weight:600; font-size:12.5px; }
+  .explain-mini { font-size:12.5px; color:var(--muted); line-height:1.55; }
   /* 개선사항 메모장 목록 */
   .memo-list { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
   .memo-item { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 12px; font-size:12.5px; }
@@ -295,13 +298,13 @@
   .dockbar .ddot { width:9px; height:9px; border-radius:50%; background:#3f9e5a; flex:0 0 auto; }
   .dockbar.stale .ddot { background:#e0a02b; }
   .dockbar.blocked .ddot { background:var(--danger); }
-  .dockbar .dsub { font-weight:400; color:var(--muted); font-size:12px; }
+  .dockbar .dsub { font-weight:500; color:var(--muted); font-size:13px; }
   .dockbar .dspacer { flex:1 1 auto; }
   .dockbar .btn { width:auto; padding:12px 22px; font-size:14.5px; }
   .btn-refresh { border:1px solid #e0a02b; background:#fff8e8; color:#8a6416; border-radius:10px; padding:12px 16px; font-size:13.5px; font-weight:700; cursor:pointer; white-space:nowrap; }
   .btn-dock { border:1px solid var(--line2); background:#fff; border-radius:10px; padding:12px 16px; font-size:13.5px; font-weight:600; cursor:pointer; color:var(--text); white-space:nowrap; }
-  .btn-dock:hover { border-color:var(--accent); color:var(--accent); }
-  .btn-dlall { border:1.5px solid var(--accent); color:var(--accent); font-weight:700; }
+  .btn-dock:hover { border-color:var(--accent); color:var(--accent-ink); }
+  .btn-dlall { border:1.5px solid var(--accent); color:var(--accent-ink); font-weight:700; }
   .btn-sns { display:inline-flex; align-items:center; gap:6px; }
   .btn-sns .sns-ic { display:block; flex:0 0 auto; }
   .btn-sns:disabled { opacity:.45; cursor:not-allowed; }
@@ -318,7 +321,7 @@
   #noticeDialog ul { margin:0 0 14px; padding-left:19px; font-size:13.5px; line-height:1.75; }
   #noticeDialog .nBtns { display:flex; gap:8px; }
   #noticeDialog .nBtns button { flex:1; border:1px solid var(--line2); background:#fff; border-radius:9px; padding:11px; font-size:13px; font-weight:600; cursor:pointer; color:var(--text); font-family:'Pretendard',sans-serif; }
-  #noticeDialog .nBtns button:hover { border-color:var(--accent); color:var(--accent); }
+  #noticeDialog .nBtns button:hover { border-color:var(--accent); color:var(--accent-ink); }
   #noticeDialog .nFoot { font-size:11.5px; color:var(--muted); margin-top:11px; line-height:1.5; }
 
   /* ===== 모바일 (≤860px): 반응형 축소가 아니라 PC의 좌·우 2열을 세로 1열로 쌓고,
@@ -364,7 +367,7 @@
 
     /* 미리보기 접기 토글 — 눈에 확 띄게 크고 강조색으로 */
     .mobile-preview-toggle {
-      display:block; width:100%; border:2px solid var(--accent); background:#fdeef3; color:var(--accent);
+      display:block; width:100%; border:2px solid var(--accent); background:#fdeef3; color:var(--accent-ink);
       border-radius:12px; padding:16px; font-size:17px; font-weight:800; letter-spacing:.3px;
       cursor:pointer; text-align:center;
     }
@@ -377,14 +380,14 @@
     .mobile-preview-toggle { display:none !important; }   /* 미리보기는 늘 보이고, 대신 아래 접기 버튼들로 */
     .mnav { display:flex; order:0; position:sticky; top:0; z-index:60; gap:6px; background:rgba(255,255,255,.96);
             padding:7px; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,.08); }
-    .mnav button { flex:1; border:none; border-radius:8px; background:#f6eef2; color:var(--accent); font-size:14px; font-weight:800; padding:11px 0; }
+    .mnav button { flex:1; border:none; border-radius:8px; background:#f6eef2; color:var(--accent-ink); font-size:14px; font-weight:800; padding:11px 0; }
     .mtweet { display:block; order:2; }
     .cardPreview { order:3 !important; } .cardCrop { order:4 !important; } .box-b { order:5 !important; }
     .cardPreview, .box-b, .box-y, .cardInput, .igcrop-wrap, .cardSlots { scroll-margin-top:70px; }   /* 위 고정 바에 가리지 않게 */
     .mfold { display:flex; justify-content:space-between; align-items:center; width:100%; text-align:left; background:#fff;
              border:1.5px solid var(--line2); border-radius:14px; padding:15px 16px; font-size:16px; font-weight:800; color:var(--text); }
     .mfold small { display:block; color:var(--muted); font-weight:500; font-size:12.5px; margin-top:3px; }
-    .mfold b { color:var(--accent); }
+    .mfold b { color:var(--accent-ink); }
     .mfold[data-fold=text]{order:10} .box-y{order:11 !important}
     .mfold[data-fold=input]{order:12} .cardInput{order:13 !important}
     .mfold[data-fold=crop]{order:14} .igcrop-wrap{order:15 !important}
