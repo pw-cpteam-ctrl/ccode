@@ -14,7 +14,7 @@
   --poster-w:1080px; --poster-h:1350px;
   --gap:14px;
   --ui-bg:#f0ede7; --ui-panel:#faf8f4; --ui-border:#ddd8ce;
-  --ui-text:#252018; --ui-sub:#7d7568; --ui-accent:#1452c0; --ui-card:#fff;
+  --ui-text:#252018; --ui-sub:#6a6254; --ui-accent:#1452c0; --ui-card:#fff;
   /* 작업가이드 전용 노랑 — 포스터 오픈일 노랑(#FFE500)을 UI 밝기에 맞춰 낮춘 톤 */
   --ui-guide-bg:#fff8d6; --ui-guide-line:#e3c53d; --ui-guide-fg:#6b5300; --ui-guide-strong:#ffd83a;
 }
@@ -82,7 +82,7 @@ input[type=file][hidden]{display:none;}
 .item .grow input{width:100%;background:var(--ui-bg);border:1px solid var(--ui-border);color:var(--ui-text);border-radius:5px;padding:5px 7px;font-size:14px;font-family:inherit;}
 .item .num{width:28px;min-width:28px;height:44px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--ui-sub);background:var(--ui-bg);border-radius:5px;flex-shrink:0;}
 .item .ctrl{display:flex;flex-direction:column;gap:3px;}
-.item .ctrl button{width:22px;height:19px;border-radius:4px;border:1px solid var(--ui-border);background:var(--ui-bg);color:var(--ui-text);cursor:pointer;font-size:12px;}
+.item .ctrl button{width:26px;height:22px;border-radius:4px;border:1px solid var(--ui-border);background:var(--ui-bg);color:var(--ui-text);cursor:pointer;font-size:12px;}
 .item .ctrl button:hover{border-color:var(--ui-accent);}
 .item .del{color:#c0392b!important;}
 .item .drag-handle{cursor:grab;color:var(--ui-sub);font-size:16px;padding:0 3px;user-select:none;flex-shrink:0;}
@@ -376,6 +376,12 @@ details.logos summary{font-size:13px;color:var(--ui-sub);cursor:pointer;padding:
   border:1px solid var(--ui-border);background:var(--ui-card);color:var(--ui-sub);}
 .miniswitch.on{background:var(--ui-accent);border-color:var(--ui-accent);color:#fff;}
 .frow > .flbl{font-size:12.5px;font-weight:600;color:var(--ui-sub);text-align:right;line-height:1.25;}
+/* 슬라이더 현재 값 배지 — 값이 안 보여서 '지금 몇이야?'를 매번 눈대중해야 했음 */
+.frow .field.hasrv{display:flex;align-items:center;gap:6px;}
+.frow .field.hasrv input[type=range]{flex:1;min-width:0;}
+.rv{flex:0 0 auto;min-width:27px;text-align:right;font-size:11.5px;font-weight:800;
+  color:var(--ui-text);font-variant-numeric:tabular-nums;letter-spacing:-.2px;
+  background:var(--ui-bg);border-radius:4px;padding:2px 4px;line-height:1.2;}
 .frow .field{margin:0;}
 .frow .field label{display:none;}
 .frow > .fin{display:flex;align-items:center;gap:7px;font-size:13.5px;}
@@ -401,7 +407,7 @@ hr.pdiv{border:none;border-top:1px solid var(--ui-border);margin:15px 0 11px;}
 .ex-sep{width:1px;height:22px;background:var(--ui-border);flex:0 0 auto;}
 .bgstep{display:flex;align-items:center;gap:3px;flex:0 0 auto;}
 /* 가로형으로 눕히며 폭을 28→19px로 미리 줄여놨는데 실제로 넘치지 않아 원래대로 되돌림 */
-.bgstep button{width:28px;height:20px;border:1px solid var(--ui-border);background:var(--ui-bg);
+.bgstep button{width:30px;height:23px;border:1px solid var(--ui-border);background:var(--ui-bg);
   color:var(--ui-sub);border-radius:4px;cursor:pointer;font-size:10px;line-height:1;padding:0;
   font-family:inherit;display:grid;place-items:center;}
 .bgstep button:hover{border-color:var(--ui-accent);color:var(--ui-accent);}
@@ -1671,7 +1677,7 @@ function makeItemRow(it, i, pg) {
   chk.style.cssText = 'width:14px;height:14px;accent-color:var(--ui-accent);cursor:pointer;';
   chk.addEventListener('change', ()=>{ it.reprint=chk.checked; renderGrid(pg); saveState(); });
   const rpLbl = document.createElement('span');
-  rpLbl.style.cssText = 'font-size:9px;color:var(--ui-sub);line-height:1;';
+  rpLbl.style.cssText = 'font-size:11px;color:var(--ui-sub);line-height:1;font-weight:700;';
   rpLbl.textContent = '재판';
   rpWrap.append(chk, rpLbl);
 
@@ -1682,7 +1688,7 @@ function makeItemRow(it, i, pg) {
   spChk.style.cssText = 'width:14px;height:14px;accent-color:var(--ui-accent);cursor:pointer;';
   spChk.addEventListener('change', ()=>{ it.special=spChk.checked; renderGrid(pg); saveState(); });
   const spLbl = document.createElement('span');
-  spLbl.style.cssText = 'font-size:9px;color:var(--ui-sub);line-height:1;';
+  spLbl.style.cssText = 'font-size:11px;color:var(--ui-sub);line-height:1;font-weight:700;';
   spLbl.textContent = '특전';
   spWrap.append(spChk, spLbl);
 
@@ -1723,7 +1729,7 @@ function makeItemRow(it, i, pg) {
   const memoChk = document.createElement('input'); memoChk.type='checkbox'; memoChk.checked=!!it.memoOn;
   memoChk.style.cssText = 'width:14px;height:14px;accent-color:var(--ui-accent);cursor:pointer;';
   const memoLbl = document.createElement('span');
-  memoLbl.style.cssText = 'font-size:9px;color:var(--ui-sub);line-height:1;';
+  memoLbl.style.cssText = 'font-size:11px;color:var(--ui-sub);line-height:1;font-weight:700;';
   memoLbl.textContent = '메모';
   memoWrap.append(memoChk, memoLbl);
 
@@ -1971,6 +1977,29 @@ function inkMetrics(text, weight, sizePx, family) {
 // 설명 줄을 날짜 위에 둘지(세로 2단), 옆에 나란히 둘지(가로 1줄)
 let ohRow = false;
 function toggleOhRow() { ohRow = !ohRow; syncOhRowBtn(); syncSepGapRange(); syncOpenHeader(); if (_bootDone) saveState(); }
+// 슬라이더마다 현재 값을 숫자로 띄운다.
+// 값이 안 보여서 크기·여백을 맞출 때마다 눈대중하거나 되묻게 됐던 부분.
+// 이미 라벨 쪽에 숫자를 따로 보여주는 줄(가운데 여백, 블러 등)은 중복이라 건너뛴다
+const _rvList = [];
+function attachSliderReadouts() {
+  document.querySelectorAll('.frow .field > input[type=range]').forEach(r => {
+    const field = r.parentElement;
+    if (field.classList.contains('hasrv')) return;
+    const row = r.closest('.frow');
+    if (row && row.querySelector('.flbl span[id$="Val"]')) return;   // 이미 숫자가 있는 줄
+    const out = document.createElement('span');
+    out.className = 'rv';
+    out.textContent = r.value;
+    field.classList.add('hasrv');
+    field.appendChild(out);
+    const upd = () => { out.textContent = r.value; };
+    r.addEventListener('input', upd);
+    r.addEventListener('change', upd);
+    _rvList.push(upd);
+  });
+}
+// 저장본을 불러오면 슬라이더 값만 바뀌고 input 이벤트는 안 나므로 직접 갱신해준다
+function syncSliderReadouts() { _rvList.forEach(f => f()); }
 function syncOhRowBtn() { const b = $('#ohRowBtn'); if (b) b.textContent = ohRow ? '가로 1줄' : '세로 2단'; }
 // 가로 1줄은 설명 여백(20px)과 날짜 알약 여백(20px)이 기본으로 깔려 있어 0에서도 꽤 떨어진다.
 // 더 붙일 수 있게 가로일 때만 음수까지 연다(세로는 줄 간격이라 음수가 의미 없음)
@@ -3455,6 +3484,7 @@ async function loadState() {
     if (st.ohLabelSize && $('#ohLabelSize')) $('#ohLabelSize').value = st.ohLabelSize;
     if (st.ohRow !== undefined) ohRow = !!st.ohRow;   // 예전 저장본엔 없으니 기본은 세로 2단
     syncOhRowBtn(); syncSepGapRange();   // 값을 넣기 전에 범위부터 맞춰야 음수가 잘리지 않음
+    requestAnimationFrame(syncSliderReadouts);
     if (st.ohSepW != null && $('#ohSepW')) $('#ohSepW').value = st.ohSepW;
     if (st.ohSepGap != null && $('#ohSepGap')) {
       // 뜻이 '위치'(-6~6)에서 '행간'(0~24)으로 바뀌어서, 예전 값이면 기본값으로 되돌림
@@ -3490,6 +3520,7 @@ ensurePosterWrap(1);
   await loadState();
   await populateSlotSelect();
   syncOhRowBtn(); syncSepGapRange();
+  attachSliderReadouts(); syncSliderReadouts();
   _bootDone = true; // 이 시점부터는 sync* 함수의 saveState() 호출을 허용
   // 글꼴이 늦게 도착하면 처음 잰 글자 높이가 대체 글꼴 기준이라 구분선이 치우친다.
   // 글꼴이 다 실린 뒤 한 번 더 맞춤
